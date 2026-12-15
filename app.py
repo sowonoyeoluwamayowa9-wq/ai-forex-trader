@@ -11,33 +11,24 @@ st.set_page_config(
 st.title("📈 AI Forex Trader")
 st.caption("Your automated Forex trading platform")
 
-try:
-    supabase = create_client(
-        st.secrets["SUPABASE_URL"],
-        st.secrets["SUPABASE_KEY"]
-    )
-except Exception:
-    st.error("Check your Supabase settings in Streamlit Secrets.")
-    st.stop()
-
-if "access_token" not in st.session_state:
-    st.session_state.access_token = None
-
-if "refresh_token" not in st.session_state:
-    st.session_state.refresh_token = None
-
-if st.session_state.access_token:
+# Create a separate Supabase client for each Streamlit session
+if "supabase_client" not in st.session_state:
     try:
-        supabase.auth.set_session(
-            st.session_state.access_token,
-            st.session_state.refresh_token
+        st.session_state.supabase_client = create_client(
+            st.secrets["SUPABASE_URL"],
+            st.secrets["SUPABASE_KEY"]
         )
     except Exception:
-        st.session_state.access_token = None
-        st.session_state.refresh_token = None
-        st.rerun()
+        st.error("Check your Supabase settings in Streamlit Secrets.")
+        st.stop()
 
-if not st.session_state.access_token:
+supabase = st.session_state.supabase_client
+
+if "user" not in st.session_state:
+    st.session_state.user = None
+
+if st.session_state.user is None:
+
     action = st.radio(
         "Choose an option",
         ["Login", "Create Account"]
@@ -47,6 +38,7 @@ if not st.session_state.access_token:
     password = st.text_input("Password", type="password")
 
     if action == "Create Account":
+
         if st.button("Register"):
             if not email or len(password) < 8:
                 st.warning("Enter an email and a password of at least 8 characters.")
@@ -58,16 +50,21 @@ if not st.session_state.access_token:
                     })
 
                     if result.session:
-                        st.session_state.access_token = result.session.access_token
-                        st.session_state.refresh_token = result.session.refresh_token
+                        st.session_state.user = {
+                            "email": result.user.email,
+                            "id": result.user.id
+                        }
                         st.rerun()
                     else:
-                        st.success("Check your email to confirm your account, then log in.")
+                        st.success(
+                            "Check your email to confirm your account, then log in."
+                        )
 
                 except Exception:
-                    st.error("Registration failed. Check your details and try again.")
+                    st.error("Registration failed. Check your details.")
 
     else:
+
         if st.button("Login"):
             if not email or not password:
                 st.warning("Enter your email and password.")
@@ -78,16 +75,23 @@ if not st.session_state.access_token:
                         "password": password
                     })
 
-                    st.session_state.access_token = result.session.access_token
-                    st.session_state.refresh_token = result.session.refresh_token
+                    st.session_state.user = {
+                        "email": result.user.email,
+                        "id": result.user.id
+                    }
+
                     st.rerun()
 
                 except Exception:
                     st.error("Login failed. Check your details and email confirmation.")
 
 else:
+
     try:
         user = supabase.auth.get_user().user
+
+        if user.id != st.session_state.user["id"]:
+            raise Exception("User session mismatch")
 
         supabase.table("profiles").upsert({
             "id": user.id
@@ -109,15 +113,13 @@ else:
 
         if st.button("Logout"):
             supabase.auth.sign_out()
-            st.session_state.access_token = None
-            st.session_state.refresh_token = None
+            st.session_state.user = None
             st.rerun()
 
     except Exception:
-        st.error("Your session has expired. Please log in again.")
-        if st.button("Return to Login"):
-            st.session_state.access_token = None
-            st.session_state.refresh_token = None
-            st.rerun()
+        supabase.auth.sign_out()
+        st.session_state.user = None
+        st.error("Your session expired. Please log in again.")
 
-st.caption("AI Forex Trader | Development Version 3.0")
+st.caption("AI Forex Trader | Development Version 4.0")
+            
