@@ -11,41 +11,45 @@ st.set_page_config(
 st.title("📈 AI Forex Trader")
 st.caption("Your automated Forex trading platform")
 
-# Connect to Supabase
 try:
     supabase = create_client(
         st.secrets["SUPABASE_URL"],
         st.secrets["SUPABASE_KEY"]
     )
 except Exception:
-    st.error("Connection settings are missing. Check Streamlit Secrets.")
+    st.error("Check your Supabase settings in Streamlit Secrets.")
     st.stop()
 
-# Keep track of the logged-in user
-if "user" not in st.session_state:
-    st.session_state.user = None
+if "access_token" not in st.session_state:
+    st.session_state.access_token = None
 
-# Registration and login
-if st.session_state.user is None:
+if "refresh_token" not in st.session_state:
+    st.session_state.refresh_token = None
 
+if st.session_state.access_token:
+    try:
+        supabase.auth.set_session(
+            st.session_state.access_token,
+            st.session_state.refresh_token
+        )
+    except Exception:
+        st.session_state.access_token = None
+        st.session_state.refresh_token = None
+        st.rerun()
+
+if not st.session_state.access_token:
     action = st.radio(
         "Choose an option",
-        ["Login", "Create Account"],
-        horizontal=True
+        ["Login", "Create Account"]
     )
 
     email = st.text_input("Email address")
-    password = st.text_input(
-        "Password",
-        type="password"
-    )
+    password = st.text_input("Password", type="password")
 
     if action == "Create Account":
-        if st.button("Register", use_container_width=True):
-            if not email or not password:
-                st.warning("Enter your email and password.")
-            elif len(password) < 8:
-                st.warning("Use at least 8 characters for your password.")
+        if st.button("Register"):
+            if not email or len(password) < 8:
+                st.warning("Enter an email and a password of at least 8 characters.")
             else:
                 try:
                     result = supabase.auth.sign_up({
@@ -54,27 +58,17 @@ if st.session_state.user is None:
                     })
 
                     if result.session:
-                        st.session_state.user = {
-                            "email": result.user.email,
-                            "id": result.user.id
-                        }
-                        st.success("Account created!")
+                        st.session_state.access_token = result.session.access_token
+                        st.session_state.refresh_token = result.session.refresh_token
                         st.rerun()
                     else:
-                        st.success(
-                            "Registration received! "
-                            "Check your email to confirm your account, "
-                            "then log in."
-                        )
+                        st.success("Check your email to confirm your account, then log in.")
 
                 except Exception:
-                    st.error(
-                        "Registration failed. "
-                        "Check your email and try again."
-                    )
+                    st.error("Registration failed. Check your details and try again.")
 
     else:
-        if st.button("Login", use_container_width=True):
+        if st.button("Login"):
             if not email or not password:
                 st.warning("Enter your email and password.")
             else:
@@ -84,42 +78,46 @@ if st.session_state.user is None:
                         "password": password
                     })
 
-                    st.session_state.user = {
-                        "email": result.user.email,
-                        "id": result.user.id
-                    }
-
-                    st.success("Login successful!")
+                    st.session_state.access_token = result.session.access_token
+                    st.session_state.refresh_token = result.session.refresh_token
                     st.rerun()
 
                 except Exception:
-                    st.error(
-                        "Login failed. Check your details "
-                        "and confirm your email."
-                    )
+                    st.error("Login failed. Check your details and email confirmation.")
 
-# Logged-in dashboard
 else:
-    st.success(
-        "Welcome, " + st.session_state.user["email"]
-    )
+    try:
+        user = supabase.auth.get_user().user
 
-    st.subheader("Your Trading Dashboard")
+        supabase.table("profiles").upsert({
+            "id": user.id
+        }).execute()
 
-    col1, col2 = st.columns(2)
+        st.success("Welcome, " + user.email)
+        st.subheader("Your Trading Dashboard")
 
-    col1.metric("Demo Balance", "$1,000")
-    col2.metric("Open Trades", "0")
+        col1, col2 = st.columns(2)
+        col1.metric("Demo Balance", "$1,000")
+        col2.metric("Open Trades", "0")
 
-    st.info("You are currently in demo mode.")
+        st.info("You are currently in demo mode.")
 
-    st.subheader("Forex Market")
-    st.write("EUR/USD: WAIT")
-    st.write("GBP/USD: WAIT")
-    st.write("USD/JPY: WAIT")
+        st.subheader("Forex Market")
+        st.write("EUR/USD: WAIT")
+        st.write("GBP/USD: WAIT")
+        st.write("USD/JPY: WAIT")
 
-    if st.button("Logout"):
-        st.session_state.user = None
-        st.rerun()
+        if st.button("Logout"):
+            supabase.auth.sign_out()
+            st.session_state.access_token = None
+            st.session_state.refresh_token = None
+            st.rerun()
 
-st.caption("AI Forex Trader | Development Version 2.0")
+    except Exception:
+        st.error("Your session has expired. Please log in again.")
+        if st.button("Return to Login"):
+            st.session_state.access_token = None
+            st.session_state.refresh_token = None
+            st.rerun()
+
+st.caption("AI Forex Trader | Development Version 3.0")
