@@ -109,11 +109,11 @@ else:
 
 st.subheader("Forex Market Reference Rates")
 
-pairs = [
-    ("EUR", "USD"),
-    ("GBP", "USD"),
-    ("USD", "JPY")
-]
+            pairs = [
+         ("EUR", "USD"),
+         ("GBP", "USD"),
+         ("USD", "JPY")
+                       ].   
 
 for base, quote in pairs:
     rate = get_forex_rate(base, quote)
