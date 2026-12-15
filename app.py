@@ -1,7 +1,8 @@
 
 import streamlit as st
 from supabase import create_client
-
+import urllib.request
+import json
 st.set_page_config(
     page_title="AI Forex Trader",
     page_icon="📈",
@@ -106,10 +107,22 @@ else:
 
         st.info("You are currently in demo mode.")
 
-        st.subheader("Forex Market")
-        st.write("EUR/USD: WAIT")
-        st.write("GBP/USD: WAIT")
-        st.write("USD/JPY: WAIT")
+st.subheader("Forex Market Reference Rates")
+
+pairs = [
+    ("EUR", "USD"),
+    ("GBP", "USD"),
+    ("USD", "JPY")
+]
+
+for base, quote in pairs:
+    rate = get_forex_rate(base, quote)
+
+    if rate is not None:
+        st.metric(f"{base}/{quote}", f"{rate:.5f}")
+    else:
+        st.warning(f"Could not load {base}/{quote}")
+        
 
         if st.button("Logout"):
             supabase.auth.sign_out()
@@ -121,5 +134,22 @@ else:
         st.session_state.user = None
         st.error("Your session expired. Please log in again.")
 
+def get_forex_rate(base, quote):
+    try:
+        url = f"https://api.frankfurter.dev/v2/rate/{base.lower()}/{quote.lower()}"
+
+        request = urllib.request.Request(
+            url,
+            headers={"User-Agent": "AI-Forex-Trader"}
+        )
+
+        with urllib.request.urlopen(request, timeout=10) as response:
+            data = json.loads(response.read().decode("utf-8"))
+
+        return data["rate"]
+
+    except Exception:
+        return None
+        
 st.caption("AI Forex Trader | Development Version 4.0")
-            
+    
