@@ -200,7 +200,7 @@ else:
         st.info("Demo analysis only — no real trades are placed.")
         
 
-         st.subheader("Automatic Demo Analysis")
+        st.subheader("Automatic Demo Analysis")
 
         if st.button("Analyse All Markets"):
 
