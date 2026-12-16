@@ -211,7 +211,14 @@ else:
         if error:
             st.error(f"Could not analyse {pair}: {error}")
         else:
-            signal = analyse_market(prices)
+    signal = analyse_market(prices)
+
+    if signal == "BUY":
+        st.success(f"Demo signal for {pair}: BUY")
+    elif signal == "SELL":
+        st.error(f"Demo signal for {pair}: SELL")
+    else:
+        st.warning(f"Demo signal for {pair}: HOLD")
 
         if st.button("Logout"):
             supabase.auth.sign_out()
