@@ -4,7 +4,22 @@ from supabase import create_client
 import urllib.request
 import json
 import requests
+def get_forex_rate(base, quote):
+    try:
+        url = f"https://api.frankfurter.dev/v2/rate/{base.lower()}/{quote.lower()}"
 
+        request = urllib.request.Request(
+            url,
+            headers={"User-Agent": "AI-Forex-Trader"}
+        )
+
+        with urllib.request.urlopen(request, timeout=10) as response:
+            data = json.loads(response.read().decode("utf-8"))
+
+        return data["rate"]
+
+    except Exception:
+        return None
 def get_historical_prices(symbol, interval="1h", outputsize=50):
     try:
         api_key = st.secrets["TWELVE_DATA_API_KEY"]
