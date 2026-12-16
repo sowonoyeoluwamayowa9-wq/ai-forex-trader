@@ -137,10 +137,8 @@ else:
             st.session_state.user = None
             st.rerun()
 
-    except Exception:
-        supabase.auth.sign_out()
-        st.session_state.user = None
-        st.error("Your session expired. Please log in again.")
+    except Exception as e:
+    st.error(f"Session check error: {e}")
 
 def get_forex_rate(base, quote):
     try:
