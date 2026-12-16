@@ -208,7 +208,7 @@ else:
 
     except Exception as e:
         st.error(f"Session check error: {e}")
-        def analyse_market(prices):
+def analyse_market(prices):
     if prices is None or len(prices) < 30:
         return "HOLD"
 
