@@ -146,28 +146,29 @@ else:
                 st.metric(f"{base}/{quote}", f"{rate:.5f}")
             else:
                 st.warning(f"Could not load {base}/{quote}")
-                st.divider()
 
-                st.subheader("🤖 AI Trading Signals")
+        st.divider()
 
-                st.info("Demo analysis only — no real trades are placed.")
+        st.subheader("🤖 AI Trading Signals")
 
-                pair = st.selectbox(
-                    "Choose Forex Pair",
-                    ["EUR/USD", "GBP/USD", "USD/JPY"]
-                ) 
+        st.info("Demo analysis only — no real trades are placed.")
 
-                signal = st.selectbox(
-                    "Demo Trading Signal",
-                    ["HOLD", "BUY", "SELL"]
-                )
+        pair = st.selectbox(
+            "Choose Forex Pair",
+            ["EUR/USD", "GBP/USD", "USD/JPY"]
+        )
 
-                if signal == "BUY":
-                    st.success(f"Demo signal for {pair}: BUY 🟢")
-                elif signal == "SELL":
-                    st.error(f"Demo signal for {pair}: SELL 🔴")
-                else:
-                    st.warning(f"Demo signal for {pair}: HOLD 🟡")
+        signal = st.selectbox(
+            "Demo Trading Signal",
+            ["HOLD", "BUY", "SELL"]
+        )
+
+        if signal == "BUY":
+            st.success(f"Demo signal for {pair}: BUY 🟢")
+        elif signal == "SELL":
+            st.error(f"Demo signal for {pair}: SELL 🔴")
+        else:
+            st.warning(f"Demo signal for {pair}: HOLD 🟡")
 
         if st.button("Logout"):
             supabase.auth.sign_out()
@@ -176,9 +177,7 @@ else:
 
     except Exception as e:
         st.error(f"Session check error: {e}")
-
-def get_forex_rate(base, quote):
-    try:
+        
         url = f"https://api.frankfurter.dev/v2/rate/{base.lower()}/{quote.lower()}"
 
         request = urllib.request.Request(
