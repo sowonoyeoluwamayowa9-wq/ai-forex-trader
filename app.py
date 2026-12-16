@@ -178,20 +178,5 @@ else:
     except Exception as e:
         st.error(f"Session check error: {e}")
         
-        url = f"https://api.frankfurter.dev/v2/rate/{base.lower()}/{quote.lower()}"
-
-        request = urllib.request.Request(
-            url,
-            headers={"User-Agent": "AI-Forex-Trader"}
-        )
-
-        with urllib.request.urlopen(request, timeout=10) as response:
-            data = json.loads(response.read().decode("utf-8"))
-
-        return data["rate"]
-
-    except Exception:
-        return None
-        
 st.caption("AI Forex Trader | Development Version 4.0")
     
