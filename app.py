@@ -189,12 +189,19 @@ else:
         else:
             signal = analyse_market(prices)
 
-            if signal == "BUY":
-                st.success(f"Demo signal for {pair}: BUY")
-            elif signal == "SELL":
-                st.error(f"Demo signal for {pair}: SELL")
-            else:
-                st.warning(f"Demo signal for {pair}: HOLD")
+    def analyse_market(prices):
+    if prices is None or len(prices) < 30:
+        return "HOLD"
+
+    short_average = sum(prices[-10:]) / 10
+    long_average = sum(prices[-30:]) / 30
+
+    if short_average > long_average:
+        return "BUY"
+    elif short_average < long_average:
+        return "SELL"
+    else:
+        return "HOLD"
 
         if st.button("Logout"):
             supabase.auth.sign_out()
