@@ -199,26 +199,30 @@ else:
 
         st.info("Demo analysis only — no real trades are placed.")
 
-        pair = st.selectbox("Choose Forex Pair", ["EUR/USD", "GBP/USD", "USD/JPY"], key="forex_pair")
+        
 
-        st.subheader("Automatic Demo Analysis")
+                st.subheader("Automatic Demo Analysis")
+
+        pair = st.selectbox(
+            "Choose Forex Pair",
+            ["EUR/USD", "GBP/USD", "USD/JPY"],
+            key="forex_pair"
+        )
 
         if st.button("Analyse Market"):
-            pair = st.selectbox("Choose Forex Pair", ["EUR/USD", "GBP/USD", "USD/JPY"])
+            prices, error = get_historical_prices(pair)
 
-        prices, error = get_historical_prices(pair)
+            if error:
+                st.error(f"Could not analyse {pair}: {error}")
+            else:
+                signal = analyse_market(prices)
 
-        if error:
-            st.error(f"Could not analyse {pair}: {error}")
-    else:
-    signal = analyse_market(prices)
-
-    if signal == "BUY":
-        st.success(f"Demo signal for {pair}: BUY")
-    elif signal == "SELL":
-        st.error(f"Demo signal for {pair}: SELL")
-    else:
-        st.warning(f"Demo signal for {pair}: HOLD")
+                if signal == "BUY":
+                    st.success(f"Demo signal for {pair}: BUY")
+                elif signal == "SELL":
+                    st.error(f"Demo signal for {pair}: SELL")
+                else:
+                    st.warning(f"Demo signal for {pair}: HOLD")
 
         if st.button("Logout"):
             supabase.auth.sign_out()
