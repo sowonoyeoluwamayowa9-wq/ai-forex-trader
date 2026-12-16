@@ -148,26 +148,26 @@ else:
                 st.warning(f"Could not load {base}/{quote}")
                 st.divider()
 
-st.subheader("🤖 AI Trading Signals")
+                st.subheader("🤖 AI Trading Signals")
 
-st.info("Demo analysis only — no real trades are placed.")
+                st.info("Demo analysis only — no real trades are placed.")
 
-pair = st.selectbox(
-    "Choose Forex Pair",
-    ["EUR/USD", "GBP/USD", "USD/JPY"]
-)
+                pair = st.selectbox(
+                    "Choose Forex Pair",
+                    ["EUR/USD", "GBP/USD", "USD/JPY"]
+                ) 
 
-signal = st.selectbox(
-    "Demo Trading Signal",
-    ["HOLD", "BUY", "SELL"]
-)
+                signal = st.selectbox(
+                    "Demo Trading Signal",
+                    ["HOLD", "BUY", "SELL"]
+                )
 
-if signal == "BUY":
-    st.success(f"Demo signal for {pair}: BUY 🟢")
-elif signal == "SELL":
-    st.error(f"Demo signal for {pair}: SELL 🔴")
-else:
-    st.warning(f"Demo signal for {pair}: HOLD 🟡")
+                if signal == "BUY":
+                    st.success(f"Demo signal for {pair}: BUY 🟢")
+                elif signal == "SELL":
+                    st.error(f"Demo signal for {pair}: SELL 🔴")
+                else:
+                    st.warning(f"Demo signal for {pair}: HOLD 🟡")
 
         if st.button("Logout"):
             supabase.auth.sign_out()
