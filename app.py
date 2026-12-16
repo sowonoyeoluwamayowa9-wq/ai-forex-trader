@@ -91,7 +91,7 @@ if st.session_state.user is None:
                     st.rerun()
 
                 except Exception as e:
-    st.error(f"Session check error: {e}")
+                    st.error(f"Session check error: {e}")
 
 else:
 
