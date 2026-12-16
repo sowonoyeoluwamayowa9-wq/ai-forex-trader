@@ -76,10 +76,17 @@ if st.session_state.user is None:
                         "password": password
                     })
 
+                
+                    supabase.auth.set_session(
+                    result.session.access_token,
+                    result.session.refresh_token
+                    ) 
+
                     st.session_state.user = {
-                        "email": result.user.email,
-                        "id": result.user.id
-                    }
+                   "email": result.user.email,
+                   "id": result.user.id
+                   }
+
 
                     st.rerun()
 
