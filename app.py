@@ -199,10 +199,7 @@ else:
 
         st.info("Demo analysis only — no real trades are placed.")
 
-        pair = st.selectbox(
-            "Choose Forex Pair",
-            ["EUR/USD", "GBP/USD", "USD/JPY"]
-        )
+        pair = st.selectbox("Choose Forex Pair", ["EUR/USD", "GBP/USD", "USD/JPY"], key="forex_pair")
 
         st.subheader("Automatic Demo Analysis")
 
