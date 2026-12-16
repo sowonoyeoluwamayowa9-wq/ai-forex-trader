@@ -37,7 +37,19 @@ def get_historical_prices(symbol, interval="1h", outputsize=50):
 
     except Exception as e:
         return None, str(e)
-        
+def analyse_market(prices):
+    if prices is None or len(prices) < 30:
+        return "HOLD"
+
+    short_average = sum(prices[-10:]) / 10
+    long_average = sum(prices[-30:]) / 30
+
+    if short_average > long_average:
+        return "BUY"
+    elif short_average < long_average:
+        return "SELL"
+    else:
+        return "HOLD"     
 st.set_page_config(
     page_title="AI Forex Trader",
     page_icon="📈",
@@ -187,21 +199,7 @@ else:
         if error:
             st.error(f"Could not analyse {pair}: {error}")
         else:
-            signal = analyse_market(prices)
-
-    def analyse_market(prices):
-    if prices is None or len(prices) < 30:
-        return "HOLD"
-
-    short_average = sum(prices[-10:]) / 10
-    long_average = sum(prices[-30:]) / 30
-
-    if short_average > long_average:
-        return "BUY"
-    elif short_average < long_average:
-        return "SELL"
-    else:
-        return "HOLD"
+            signal = analyse_market(price)
 
         if st.button("Logout"):
             supabase.auth.sign_out()
