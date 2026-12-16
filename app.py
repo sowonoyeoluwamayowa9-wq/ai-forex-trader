@@ -90,8 +90,8 @@ if st.session_state.user is None:
 
                     st.rerun()
 
-                except Exception:
-                    st.error("Login failed. Check your details and email confirmation.")
+                except Exception as e:
+    st.error(f"Session check error: {e}")
 
 else:
 
