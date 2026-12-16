@@ -107,22 +107,23 @@ else:
 
         st.info("You are currently in demo mode.")
 
-st.subheader("Forex Market Reference Rates")
+   
+        st.subheader("Forex Market Reference Rates")
 
-            pairs = [
-         ("EUR", "USD"),
-         ("GBP", "USD"),
-         ("USD", "JPY")
-                       ].   
+        pairs = [
+            ("EUR", "USD"),
+            ("GBP", "USD"),
+            ("USD", "JPY")
+        ]
 
-for base, quote in pairs:
-    rate = get_forex_rate(base, quote)
+        for base, quote in pairs:
+            rate = get_forex_rate(base, quote)
 
-    if rate is not None:
-        st.metric(f"{base}/{quote}", f"{rate:.5f}")
-    else:
-        st.warning(f"Could not load {base}/{quote}")
-        
+            if rate is not None:
+                st.metric(f"{base}/{quote}", f"{rate:.5f}")
+            else:
+                st.warning(f"Could not load {base}/{quote}")
+                
 
         if st.button("Logout"):
             supabase.auth.sign_out()
