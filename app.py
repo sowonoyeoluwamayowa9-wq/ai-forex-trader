@@ -158,10 +158,11 @@ else:
             ["EUR/USD", "GBP/USD", "USD/JPY"]
         )
 
-        signal = st.selectbox(
-            "Demo Trading Signal",
-            ["HOLD", "BUY", "SELL"]
-        )
+        st.subheader("Automatic Demo Analysis")
+
+        if st.button("Analyse Market"):
+            st.info("Market analysis is not connected yet.")
+            st.warning("No trading signal generated.")
 
         if signal == "BUY":
             st.success(f"Demo signal for {pair}: BUY 🟢")
