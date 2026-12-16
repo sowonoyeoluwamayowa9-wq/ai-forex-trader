@@ -3,6 +3,22 @@ import streamlit as st
 from supabase import create_client
 import urllib.request
 import json
+def get_forex_rate(base, quote):
+    try:
+        url = f"https://api.frankfurter.dev/v2/rate/{base.lower()}/{quote.lower()}"
+
+        request = urllib.request.Request(
+            url,
+            headers={"User-Agent": "AI-Forex-Trader"}
+        )
+
+        with urllib.request.urlopen(request, timeout=10) as response:
+            data = json.loads(response.read().decode("utf-8"))
+
+        return data["rate"]
+
+    except Exception:
+        return None
 st.set_page_config(
     page_title="AI Forex Trader",
     page_icon="📈",
