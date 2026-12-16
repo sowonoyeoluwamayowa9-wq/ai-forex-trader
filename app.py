@@ -180,8 +180,25 @@ else:
         st.subheader("Automatic Demo Analysis")
 
         if st.button("Analyse Market"):
-            st.info("Market analysis is not connected yet.")
-            st.warning("No trading signal generated.")
+                        pair = st.selectbox(
+                "Choose Forex Pair",
+                ["EUR/USD", "GBP/USD", "USD/JPY"]
+            )
+
+            if st.button("Run Analysis"):
+                prices, error = get_historical_prices(pair)
+
+                if error:
+                    st.error(f"Could not analyse {pair}: {error}")
+                else:
+                    signal = analyse_market(prices)
+
+                    if signal == "BUY":
+                        st.success(f"Demo signal for {pair}: BUY 🟢")
+                    elif signal == "SELL":
+                        st.error(f"Demo signal for {pair}: SELL 🔴")
+                    else:
+                        st.warning(f"Demo signal for {pair}: HOLD 🟡")
 
         if st.button("Logout"):
             supabase.auth.sign_out()
