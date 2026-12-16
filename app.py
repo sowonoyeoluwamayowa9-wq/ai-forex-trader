@@ -210,7 +210,7 @@ else:
 
         if error:
             st.error(f"Could not analyse {pair}: {error}")
-        else:
+    else:
     signal = analyse_market(prices)
 
     if signal == "BUY":
