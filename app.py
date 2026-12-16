@@ -3,6 +3,7 @@ import streamlit as st
 from supabase import create_client
 import urllib.request
 import json
+import requests
 def get_forex_rate(base, quote):
     try:
         url = f"https://api.frankfurter.dev/v2/rate/{base.lower()}/{quote.lower()}"
