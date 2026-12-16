@@ -138,7 +138,7 @@ else:
             st.rerun()
 
     except Exception as e:
-    st.error(f"Session check error: {e}")
+        st.error(f"Session check error: {e}")
 
 def get_forex_rate(base, quote):
     try:
