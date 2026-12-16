@@ -214,7 +214,7 @@ else:
         if error:
             st.error(f"Could not analyse {pair}: {error}")
         else:
-            signal = analyse_market(price)
+            signal = analyse_market(prices)
 
         if st.button("Logout"):
             supabase.auth.sign_out()
