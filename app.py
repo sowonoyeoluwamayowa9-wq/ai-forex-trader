@@ -164,13 +164,6 @@ else:
             st.info("Market analysis is not connected yet.")
             st.warning("No trading signal generated.")
 
-        if signal == "BUY":
-            st.success(f"Demo signal for {pair}: BUY 🟢")
-        elif signal == "SELL":
-            st.error(f"Demo signal for {pair}: SELL 🔴")
-        else:
-            st.warning(f"Demo signal for {pair}: HOLD 🟡")
-
         if st.button("Logout"):
             supabase.auth.sign_out()
             st.session_state.user = None
