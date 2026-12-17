@@ -235,6 +235,51 @@ else:
         st.metric("Potential Profit Target", f"${profit_target:.2f}")
         
         
+        st.subheader("Stop-Loss and Take-Profit Calculator")
+
+        trade_direction = st.selectbox(
+            "Trade Direction",
+            ["BUY", "SELL"]
+        )
+
+        entry_price = st.number_input(
+            "Entry Price",
+            min_value=0.00001,
+            value=1.10000,
+            format="%.5f"
+        )
+
+        stop_loss = st.number_input(
+            "Stop-Loss Price",
+            min_value=0.00001,
+            value=1.09500,
+            format="%.5f"
+        )
+
+        target_ratio = st.selectbox(
+            "Target Risk-to-Reward",
+            ["1:1", "1:2", "1:3"]
+        )
+
+        reward_multiple = int(target_ratio.split(":")[1])
+
+        if trade_direction == "BUY" and stop_loss < entry_price:
+            risk_distance = entry_price - stop_loss
+            take_profit = entry_price + (risk_distance * reward_multiple)
+
+            st.metric("Stop-Loss", f"{stop_loss:.5f}")
+            st.metric("Take-Profit", f"{take_profit:.5f}")
+
+        elif trade_direction == "SELL" and stop_loss > entry_price:
+            risk_distance = stop_loss - entry_price
+            take_profit = entry_price - (risk_distance * reward_multiple)
+
+            st.metric("Stop-Loss", f"{stop_loss:.5f}")
+            st.metric("Take-Profit", f"{take_profit:.5f}")
+
+        else:
+            st.warning("Your stop-loss price is on the wrong side of your entry price.")
+            
         st.subheader("Automatic Demo Analysis")
 
         if st.button("Analyse All Markets"):
