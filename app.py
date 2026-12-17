@@ -199,7 +199,38 @@ else:
 
         st.info("Demo analysis only — no real trades are placed.")
         
+       
+        st.subheader("Risk Management Calculator")
 
+        account_balance = st.number_input(
+            "Demo Account Balance ($)",
+            min_value=10.0,
+            value=1000.0
+        )
+
+        risk_percent = st.slider(
+            "Risk per Trade (%)",
+            min_value=0.5,
+            max_value=5.0,
+            value=1.0,
+            step=0.5
+        )
+
+        reward_ratio = st.selectbox(
+            "Risk to Reward Ratio",
+            ["1:1", "1:2", "1:3"]
+        )
+
+        risk_amount = account_balance * risk_percent / 100
+
+        reward_multiple = int(reward_ratio.split(":")[1])
+
+        profit_target = risk_amount * reward_multiple
+
+        st.metric("Maximum Demo Risk", f"${risk_amount:.2f}")
+
+        st.metric("Potential Profit Target", f"${profit_target:.2f}")
+        
         
         st.subheader("Automatic Demo Analysis")
 
