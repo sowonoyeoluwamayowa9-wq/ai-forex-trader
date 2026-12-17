@@ -192,13 +192,15 @@ else:
         if st.session_state.demo_trade is None:
 
             demo_pair = st.selectbox(
-                "Choose Demo Pair",
-                ["EUR/USD", "GBP/USD"]
+    "Choose Demo Pair",
+    ["EUR/USD", "GBP/USD"],
+    key="demo_pair_select"
             )
 
             demo_direction = st.selectbox(
-                "Trade Direction",
-                ["BUY", "SELL"]
+    "Trade Direction",
+    ["BUY", "SELL"],
+    key="demo_direction_select"
             )
 
             demo_entry = st.number_input(
