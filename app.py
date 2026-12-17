@@ -200,6 +200,7 @@ else:
         st.info("Demo analysis only — no real trades are placed.")
         
 
+        
         st.subheader("Automatic Demo Analysis")
 
         if st.button("Analyse All Markets"):
@@ -226,6 +227,19 @@ else:
 
                     else:
                         st.warning(f"{pair}: HOLD")
+
+                    try:
+                        supabase.table("trading_history").insert({
+                            "user_id": user.id,
+                            "currency_pair": pair,
+                            "signal": signal
+                        }).execute()
+
+                        st.success("Signal saved to trading history!")
+
+                    except Exception as e:
+                        st.error(f"Could not save signal: {e}")
+                        
 
         if st.button("Logout"):
             supabase.auth.sign_out()
