@@ -175,7 +175,93 @@ else:
         col2.metric("Open Trades", "0")
 
         st.info("You are currently in demo mode.")
+       
+        st.subheader("Demo Trading Simulator")
 
+        if "demo_balance" not in st.session_state:
+            st.session_state.demo_balance = 1000.0
+
+        if "demo_trade" not in st.session_state:
+            st.session_state.demo_trade = None
+
+        st.metric(
+            "Simulator Balance",
+            f"${st.session_state.demo_balance:.2f}"
+        )
+
+        if st.session_state.demo_trade is None:
+
+            demo_pair = st.selectbox(
+                "Choose Demo Pair",
+                ["EUR/USD", "GBP/USD"]
+            )
+
+            demo_direction = st.selectbox(
+                "Trade Direction",
+                ["BUY", "SELL"]
+            )
+
+            demo_entry = st.number_input(
+                "Entry Price",
+                min_value=0.00001,
+                value=1.10000,
+                format="%.5f"
+            )
+
+            demo_units = st.number_input(
+                "Trade Size (Units)",
+                min_value=1,
+                value=1000
+            )
+
+            if st.button("Open Demo Trade"):
+                st.session_state.demo_trade = {
+                    "pair": demo_pair,
+                    "direction": demo_direction,
+                    "entry": demo_entry,
+                    "units": demo_units
+                }
+
+                st.success("Demo trade opened!")
+                st.rerun()
+
+        else:
+            trade = st.session_state.demo_trade
+
+            st.write("Open Demo Trade")
+            st.write("Pair:", trade["pair"])
+            st.write("Direction:", trade["direction"])
+            st.write("Entry:", trade["entry"])
+            st.write("Units:", trade["units"])
+
+            exit_price = st.number_input(
+                "Exit Price",
+                min_value=0.00001,
+                value=float(trade["entry"]),
+                format="%.5f"
+            )
+
+            if st.button("Close Demo Trade"):
+
+                if trade["direction"] == "BUY":
+                    profit_loss = (
+                        exit_price - trade["entry"]
+                    ) * trade["units"]
+
+                else:
+                    profit_loss = (
+                        trade["entry"] - exit_price
+                    ) * trade["units"]
+
+                st.session_state.demo_balance += profit_loss
+                st.session_state.demo_trade = None
+
+                st.success(
+                    f"Demo trade closed. Profit/Loss: ${profit_loss:.2f}"
+                )
+
+                st.rerun()
+                
    
         st.subheader("Forex Market Reference Rates")
 
