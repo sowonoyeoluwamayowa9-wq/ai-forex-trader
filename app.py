@@ -280,6 +280,47 @@ else:
         else:
             st.warning("Your stop-loss price is on the wrong side of your entry price.")
             
+        st.subheader("Position Size Calculator")
+
+        st.info("This calculator assumes your account balance is in USD and uses EUR/USD or GBP/USD.")
+
+        position_pair = st.selectbox(
+            "Currency Pair for Position Size",
+            ["EUR/USD", "GBP/USD"]
+        )
+
+        position_entry = st.number_input(
+            "Position Entry Price",
+            min_value=0.00001,
+            value=1.10000,
+            format="%.5f"
+        )
+
+        position_stop = st.number_input(
+            "Position Stop-Loss Price",
+            min_value=0.00001,
+            value=1.09500,
+            format="%.5f"
+        )
+
+        position_risk = st.number_input(
+            "Amount to Risk ($)",
+            min_value=1.0,
+            value=10.0
+        )
+
+        stop_distance = abs(position_entry - position_stop)
+
+        if stop_distance > 0:
+            position_units = position_risk / stop_distance
+            lot_size = position_units / 100000
+
+            st.metric("Position Size (Units)", f"{position_units:,.0f}")
+            st.metric("Estimated Lot Size", f"{lot_size:.4f}")
+
+        else:
+            st.warning("Entry price and stop-loss must be different.")
+        
         st.subheader("Automatic Demo Analysis")
 
         if st.button("Analyse All Markets"):
