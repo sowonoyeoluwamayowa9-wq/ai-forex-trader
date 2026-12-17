@@ -204,16 +204,18 @@ else:
             )
 
             demo_entry = st.number_input(
-                "Entry Price",
-                min_value=0.00001,
-                value=1.10000,
-                format="%.5f"
+    "Entry Price",
+    min_value=0.00001,
+    value=1.10000,
+    format="%.5f",
+    key="demo_entry_price"
             )
 
             demo_units = st.number_input(
-                "Trade Size (Units)",
-                min_value=1,
-                value=1000
+    "Trade Size (Units)",
+    min_value=1,
+    value=1000,
+    key="demo_trade_units"
             )
 
             if st.button("Open Demo Trade"):
@@ -237,10 +239,11 @@ else:
             st.write("Units:", trade["units"])
 
             exit_price = st.number_input(
-                "Exit Price",
-                min_value=0.00001,
-                value=float(trade["entry"]),
-                format="%.5f"
+    "Exit Price",
+    min_value=0.00001,
+    value=float(trade["entry"]),
+    format="%.5f",
+    key="demo_exit_price"
             )
 
             if st.button("Close Demo Trade"):
