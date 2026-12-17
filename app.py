@@ -222,7 +222,10 @@ else:
         )
 
         risk_amount = account_balance * risk_percent / 100
-
+        if risk_percent > 2:
+            st.warning("High risk! You are risking more than 2% of your account.")
+        else:
+            st.success("Your selected risk is within the 2% limit.")
         reward_multiple = int(reward_ratio.split(":")[1])
 
         profit_target = risk_amount * reward_multiple
