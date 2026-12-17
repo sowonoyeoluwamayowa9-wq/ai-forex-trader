@@ -240,6 +240,23 @@ else:
                     except Exception as e:
                         st.error(f"Could not save signal: {e}")
                         
+        st.subheader("Your Trading History")
+
+        try:
+            history = supabase.table("trading_history") \
+                .select("currency_pair, signal, created_at") \
+                .eq("user_id", user.id) \
+                .order("created_at", desc=True) \
+                .execute()
+
+            if history.data:
+                st.dataframe(history.data, use_container_width=True)
+            else:
+                st.info("No trading history yet.")
+
+        except Exception as e:
+            st.error(f"Could not load trading history: {e}")
+            
 
         if st.button("Logout"):
             supabase.auth.sign_out()
