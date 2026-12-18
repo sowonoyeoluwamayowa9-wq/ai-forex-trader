@@ -278,6 +278,8 @@ else:
                         "direction": demo_direction,
                         "entry_price": demo_entry,
                         "trade_units": demo_units,
+                        "stop_loss": demo_entry * 0.995 if demo_direction == "BUY" else demo_entry * 1.005,
+                        "take_profit": demo_entry * 1.010 if demo_direction == "BUY" else demo_entry * 0.990,
                         "status": "OPEN"
                     }).execute()
 
