@@ -769,6 +769,10 @@ else:
                         float(trade.get("profit_loss") or 0)
                         for trade in daily_closed
                     )
+                    if daily_loss_total <= -10:
+                        st.error(
+                            "Daily loss limit reached. Automatic demo entries are paused."
+                    )
                     # Automatic Demo Trade Execution
                     if (
                        auto_trading_enabled
