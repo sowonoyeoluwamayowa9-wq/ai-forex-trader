@@ -492,6 +492,17 @@ else:
         
         st.subheader("Automatic Demo Analysis")
 
+        auto_trading_enabled = st.toggle(
+            "Automatic Demo Trading",
+            value=False,
+            key="auto_trading_switch"
+        )
+
+        if auto_trading_enabled:
+            st.success("Automatic Demo Trading is ON")
+        else:
+            st.warning("Automatic Demo Trading is OFF")
+        
         if st.button("Analyse All Markets"):
 
             pairs = ["EUR/USD", "GBP/USD", "USD/JPY"]
@@ -533,10 +544,11 @@ else:
                     
                     # Automatic Demo Trade Execution
                     if (
-                        trade_score >= 80
-                        and signal in ["BUY", "SELL"]
-                        and trend in ["UPTREND", "DOWNTREND"]
-                    ):
+                       auto_trading_enabled
+                       and trade_score >= 80
+                       and signal in ["BUY", "SELL"]
+                       and trend in ["UPTREND", "DOWNTREND"]
+                       ):
 
                         try:
                             latest_price = float(prices[-1])
