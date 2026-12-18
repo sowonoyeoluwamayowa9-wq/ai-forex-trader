@@ -232,7 +232,6 @@ else:
             .order("created_at", desc=True) \
             .execute()
 
-        st.metric("Open Demo Trades", len(open_trades.data or []))
 
         # Open a new trade
         st.subheader("Open a Demo Trade")
