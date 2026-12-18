@@ -282,6 +282,30 @@ else:
         st.metric("Winning Trades This Week", weekly_wins)
 
         st.metric("Losing Trades This Week", weekly_losses)
+        month_start = today.replace(day=1)
+
+        monthly_closed_trades = [
+            trade for trade in (closed_trades.data or [])
+            if trade.get("closed_at")
+            and month_start <= datetime.fromisoformat(
+                trade["closed_at"].replace("Z", "+00:00")
+            ).date() <= today
+        ]
+
+        monthly_profit = sum(
+            float(trade.get("profit_loss") or 0)
+            for trade in monthly_closed_trades
+        )
+
+        monthly_wins = sum(
+            1 for trade in monthly_closed_trades
+            if float(trade.get("profit_loss") or 0) > 0
+        )
+
+        monthly_losses = sum(
+            1 for trade in monthly_closed_trades
+            if float(trade.get("profit_loss") or 0) < 0
+        )
         st.metric("Simulator Balance", f"${demo_balance:.2f}")
         st.metric("Starting Balance", "$1,000.00")
 
