@@ -573,7 +573,28 @@ else:
                 .eq("user_id", user.id) \
                 .order("created_at", desc=True) \
                 .execute()
+             
+            all_trades = demo_history.data or []
 
+            closed_trades = [
+                trade for trade in all_trades
+                if trade.get("status") == "CLOSED"
+            ]
+
+            winning_trades = [
+                trade for trade in closed_trades
+                if float(trade.get("profit_loss") or 0) > 0
+            ]
+
+            total_profit_loss = sum(
+                float(trade.get("profit_loss") or 0)
+                for trade in closed_trades
+            )
+
+            win_rate = (
+                len(winning_trades) / len(closed_trades) * 100
+                if closed_trades else 0
+            )
             if demo_history.data:
                 st.dataframe(
                     demo_history.data,
