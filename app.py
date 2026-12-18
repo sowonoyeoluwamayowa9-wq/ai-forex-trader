@@ -565,7 +565,8 @@ else:
 
         except Exception as e:
             st.error(f"Could not load trading history: {e}")
-            st.subheader("Demo Trade History")
+            
+        st.subheader("Demo Trade History")
 
         try:
             demo_history = supabase.table("demo_trades") \
@@ -573,7 +574,7 @@ else:
                 .eq("user_id", user.id) \
                 .order("created_at", desc=True) \
                 .execute()
-             
+
             all_trades = demo_history.data or []
 
             closed_trades = [
@@ -590,20 +591,18 @@ else:
                 float(trade.get("profit_loss") or 0)
                 for trade in closed_trades
             )
-            st.subheader("AI Trading Journal")
 
-            st.metric("Total Closed Trades", len(closed_trades))
-
-            st.metric("Winning Trades", len(winning_trades))
-
-            st.metric("Win Rate", f"{win_rate:.1f}%")
-
-            st.metric("Total Profit/Loss", f"${total_profit_loss:.2f}")
-            
             win_rate = (
                 len(winning_trades) / len(closed_trades) * 100
                 if closed_trades else 0
             )
+
+            st.subheader("AI Trading Journal")
+            st.metric("Total Closed Trades", len(closed_trades))
+            st.metric("Winning Trades", len(winning_trades))
+            st.metric("Win Rate", f"{win_rate:.1f}%")
+            st.metric("Total Profit/Loss", f"${total_profit_loss:.2f}")
+
             if demo_history.data:
                 st.dataframe(
                     demo_history.data,
@@ -613,7 +612,8 @@ else:
                 st.info("No demo trades recorded yet.")
 
         except Exception as e:
-            st.error(f"Could not load demo trade history: {e}")   
+            st.error(f"Could not load demo trade history: {e}")
+            
 
         if st.button("Logout"):
             supabase.auth.sign_out()
