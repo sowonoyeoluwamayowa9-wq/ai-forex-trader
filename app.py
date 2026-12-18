@@ -748,10 +748,31 @@ else:
 
                     st.metric("AI Trade Score", f"{trade_score}/100")
                    
-                    
+                    # Check daily loss limit
+                    loss_check = supabase.table("demo_trades") \
+                        .select("profit_loss, closed_at") \
+                        .eq("user_id", user.id) \
+                        .eq("status", "CLOSED") \
+                        .execute()
+
+                    check_date = datetime.now().date()
+
+                    daily_closed = [
+                        trade for trade in (loss_check.data or [])
+                        if trade.get("closed_at")
+                        and datetime.fromisoformat(
+                            trade["closed_at"].replace("Z", "+00:00")
+                        ).date() == check_date
+                    ]
+
+                    daily_loss_total = sum(
+                        float(trade.get("profit_loss") or 0)
+                        for trade in daily_closed
+                    )
                     # Automatic Demo Trade Execution
                     if (
                        auto_trading_enabled
+                       and daily_loss_total > -10
                        and trade_score >= 80
                        and signal in ["BUY", "SELL"]
                        and trend in ["UPTREND", "DOWNTREND"]
