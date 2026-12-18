@@ -627,7 +627,7 @@ else:
 
             else:
                 st.info("Close some demo trades before strategy learning can begin.")
-                       st.subheader("BUY/SELL Performance Analysis")
+                st.subheader("BUY/SELL Performance Analysis")
 
             buy_trades = [
                 trade for trade in closed_trades
