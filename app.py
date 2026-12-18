@@ -306,6 +306,15 @@ else:
             1 for trade in monthly_closed_trades
             if float(trade.get("profit_loss") or 0) < 0
         )
+        st.subheader("Monthly Trading Performance")
+
+        st.metric("Trades Closed This Month", len(monthly_closed_trades))
+
+        st.metric("Monthly Profit / Loss", f"${monthly_profit:.2f}")
+
+        st.metric("Winning Trades This Month", monthly_wins)
+
+        st.metric("Losing Trades This Month", monthly_losses)
         st.metric("Simulator Balance", f"${demo_balance:.2f}")
         st.metric("Starting Balance", "$1,000.00")
 
