@@ -602,7 +602,31 @@ else:
             st.metric("Winning Trades", len(winning_trades))
             st.metric("Win Rate", f"{win_rate:.1f}%")
             st.metric("Total Profit/Loss", f"${total_profit_loss:.2f}")
+            st.subheader("AI Strategy Learning")
 
+            if closed_trades:
+                pair_results = {}
+
+                for trade in closed_trades:
+                    pair = trade.get("currency_pair")
+                    profit = float(trade.get("profit_loss") or 0)
+
+                    if pair not in pair_results:
+                        pair_results[pair] = 0
+
+                    pair_results[pair] += profit
+
+                best_pair = max(pair_results, key=pair_results.get)
+
+                st.write("Best Performing Forex Pair:", best_pair)
+
+                st.write("Performance by Currency Pair:")
+
+                for pair, profit in pair_results.items():
+                    st.write(f"{pair}: ${profit:.2f}")
+
+            else:
+                st.info("Close some demo trades before strategy learning can begin.")
             if demo_history.data:
                 st.dataframe(
                     demo_history.data,
