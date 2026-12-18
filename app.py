@@ -231,7 +231,7 @@ else:
             .eq("status", "OPEN") \
             .order("created_at", desc=True) \
             .execute()
-
+        st.metric("Open Trades", len(open_trades.data or []))
 
         # Open a new trade
         st.subheader("Open a Demo Trade")
