@@ -334,6 +334,23 @@ else:
             equity_data["balance"] = (
                 1000 + equity_data["profit_loss"].cumsum()
             )
+            equity_data["peak_balance"] = equity_data["balance"].cummax()
+
+            equity_data["drawdown"] = (
+                equity_data["peak_balance"] - equity_data["balance"]
+            )
+
+            equity_data["drawdown_percent"] = (
+                equity_data["drawdown"] /
+                equity_data["peak_balance"] * 100
+            )
+
+            max_drawdown = equity_data["drawdown_percent"].max()
+
+            st.metric(
+                "Maximum Drawdown",
+                f"{max_drawdown:.2f}%"
+            )
 
             st.line_chart(
                 equity_data.set_index("closed_at")["balance"]
