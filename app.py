@@ -502,7 +502,8 @@ else:
                     st.error(f"Could not analyse {pair}: {error}")
 
                 else:
-                    signal = analyse_market(prices)
+                    signal, reason = analyse_market(prices)
+                 st.info(f"Analysis: {reason}")
 
                     if signal == "BUY":
                         st.success(f"{pair}: BUY")
