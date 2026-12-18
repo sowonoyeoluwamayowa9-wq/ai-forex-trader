@@ -515,6 +515,33 @@ else:
                     signal, reason, confidence, trend = analyse_market(prices)
                     st.metric("Trade Confidence Score", f"{confidence}%")
                     st.write(f"Market Trend: {trend}")
+                    trade_score = 0
+
+                    if signal == "BUY" and trend == "UPTREND":
+                        trade_score += 40
+
+                    elif signal == "SELL" and trend == "DOWNTREND":
+                        trade_score += 40
+
+                    if confidence >= 70:
+                        trade_score += 30
+
+                    elif confidence >= 50:
+                        trade_score += 20
+
+                    if trend in ["UPTREND", "DOWNTREND"]:
+                        trade_score += 30
+
+                    st.metric("AI Trade Score", f"{trade_score}/100")
+
+                    if trade_score >= 80:
+                        st.success("Strong Trading Setup")
+
+                    elif trade_score >= 60:
+                        st.info("Moderate Trading Setup")
+
+                    else:
+                        st.warning("Weak Trading Setup")
                     if signal == "BUY" and trend == "UPTREND" and confidence >= 70:
                         st.success("AI Recommendation: Strong BUY setup for demo testing.")
 
