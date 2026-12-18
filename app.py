@@ -239,7 +239,16 @@ else:
         today_losses = sum(
             1 for trade in today_closed_trades
             if float(trade.get("profit_loss") or 0) < 0
-    )
+       )
+       st.subheader("Daily Trading Performance")
+
+        st.metric("Trades Closed Today", len(today_closed_trades))
+
+        st.metric("Today's Profit / Loss", f"${today_profit:.2f}")
+
+        st.metric("Winning Trades Today", today_wins)
+
+        st.metric("Losing Trades Today", today_losses)
         st.metric("Simulator Balance", f"${demo_balance:.2f}")
         st.metric("Starting Balance", "$1,000.00")
 
