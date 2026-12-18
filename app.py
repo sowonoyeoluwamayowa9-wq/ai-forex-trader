@@ -530,7 +530,25 @@ else:
 
         except Exception as e:
             st.error(f"Could not load trading history: {e}")
-            
+                     st.subheader("Demo Trade History")
+
+        try:
+            demo_history = supabase.table("demo_trades") \
+                .select("*") \
+                .eq("user_id", user.id) \
+                .order("created_at", desc=True) \
+                .execute()
+
+            if demo_history.data:
+                st.dataframe(
+                    demo_history.data,
+                    use_container_width=True
+                )
+            else:
+                st.info("No demo trades recorded yet.")
+
+        except Exception as e:
+            st.error(f"Could not load demo trade history: {e}")   
 
         if st.button("Logout"):
             supabase.auth.sign_out()
