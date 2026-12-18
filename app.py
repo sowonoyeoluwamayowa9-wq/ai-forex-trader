@@ -249,6 +249,30 @@ else:
         st.metric("Winning Trades Today", today_wins)
 
         st.metric("Losing Trades Today", today_losses)
+        week_start = today - timedelta(days=today.weekday())
+
+        weekly_closed_trades = [
+            trade for trade in (closed_trades.data or [])
+            if trade.get("closed_at")
+            and week_start <= datetime.fromisoformat(
+                trade["closed_at"].replace("Z", "+00:00")
+            ).date() <= today
+        ]
+
+        weekly_profit = sum(
+            float(trade.get("profit_loss") or 0)
+            for trade in weekly_closed_trades
+        )
+
+        weekly_wins = sum(
+            1 for trade in weekly_closed_trades
+            if float(trade.get("profit_loss") or 0) > 0
+        )
+
+        weekly_losses = sum(
+            1 for trade in weekly_closed_trades
+            if float(trade.get("profit_loss") or 0) < 0
+        )
         st.metric("Simulator Balance", f"${demo_balance:.2f}")
         st.metric("Starting Balance", "$1,000.00")
 
