@@ -493,7 +493,7 @@ else:
         st.subheader("Automatic Demo Analysis")
 
     
-                auto_trading_choice = st.radio(
+        auto_trading_choice = st.radio(
             "Automatic Demo Trading",
             ["OFF", "ON"],
             index=0,
