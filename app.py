@@ -492,16 +492,18 @@ else:
         
         st.subheader("Automatic Demo Analysis")
 
-        auto_trading_enabled = st.toggle(
-            "Automatic Demo Trading",
+    
+        auto_trading_enabled = st.checkbox(
+            "Enable Automatic Demo Trading",
             value=False,
-            key="auto_trading_switch"
+            key="auto_trading_checkbox"
         )
 
         if auto_trading_enabled:
             st.success("Automatic Demo Trading is ON")
         else:
             st.warning("Automatic Demo Trading is OFF")
+            
         
         if st.button("Analyse All Markets"):
 
