@@ -240,7 +240,7 @@ else:
             1 for trade in today_closed_trades
             if float(trade.get("profit_loss") or 0) < 0
        )
-       st.subheader("Daily Trading Performance")
+        st.subheader("Daily Trading Performance")
 
         st.metric("Trades Closed Today", len(today_closed_trades))
 
