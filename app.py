@@ -198,81 +198,81 @@ else:
         st.info("You are currently in demo mode.")
        
         
+        
         st.subheader("Demo Trading Simulator")
 
-        if "demo_balance" not in st.session_state:
-            closed_trades = supabase.table("demo_trades") \
-                .select("profit_loss") \
-                .eq("user_id", user.id) \
-                .eq("status", "CLOSED") \
-                .execute()
+        # Calculate demo balance
+        closed_trades = supabase.table("demo_trades") \
+            .select("profit_loss") \
+            .eq("user_id", user.id) \
+            .eq("status", "CLOSED") \
+            .execute()
 
-            total_profit = sum(
-                float(item.get("profit_loss") or 0)
-                for item in (closed_trades.data or [])
-            )
-
-            st.session_state.demo_balance = 1000.0 + total_profit
-
-        if "demo_trade" not in st.session_state:
-            open_trades = supabase.table("demo_trades") \
-                .select("*") \
-                .eq("user_id", user.id) \
-                .eq("status", "OPEN") \
-                .order("created_at", desc=True) \
-                .limit(1) \
-                .execute()
-
-            if open_trades.data:
-                saved = open_trades.data[0]
-                st.session_state.demo_trade = {
-                    "id": saved["id"],
-                    "pair": saved["currency_pair"],
-                    "direction": saved["direction"],
-                    "entry": float(saved["entry_price"]),
-                    "units": float(saved["trade_units"])
-                }
-            else:
-                st.session_state.demo_trade = None
-
-        st.metric(
-            "Simulator Balance",
-            f"${st.session_state.demo_balance:.2f}"
+        total_profit = sum(
+            float(item.get("profit_loss") or 0)
+            for item in (closed_trades.data or [])
         )
 
-        if st.session_state.demo_trade is None:
+        demo_balance = 1000.0 + total_profit
 
-            demo_pair = st.selectbox(
-                "Choose Demo Pair",
-                ["EUR/USD", "GBP/USD"],
-                key="demo_pair_select"
-            )
+        st.metric("Simulator Balance", f"${demo_balance:.2f}")
 
-            demo_direction = st.selectbox(
-                "Trade Direction",
-                ["BUY", "SELL"],
-                key="demo_direction_select"
-            )
+        # Load all open trades
+        open_trades = supabase.table("demo_trades") \
+            .select("*") \
+            .eq("user_id", user.id) \
+            .eq("status", "OPEN") \
+            .order("created_at", desc=True) \
+            .execute()
 
-            demo_entry = st.number_input(
-                "Entry Price",
-                min_value=0.00001,
-                value=1.10000,
-                format="%.5f",
-                key="demo_entry_price"
-            )
+        st.metric("Open Demo Trades", len(open_trades.data or []))
 
-            demo_units = st.number_input(
-                "Trade Size (Units)",
-                min_value=1,
-                value=1000,
-                key="demo_trade_units"
-            )
+        # Open a new trade
+        st.subheader("Open a Demo Trade")
 
-            if st.button("Open Demo Trade"):
+        demo_pair = st.selectbox(
+            "Choose Demo Pair",
+            ["EUR/USD", "GBP/USD", "USD/JPY"],
+            key="multi_demo_pair"
+        )
 
-                try:
-                    result = supabase.table("demo_trades").insert({
+        demo_direction = st.selectbox(
+            "Trade Direction",
+            ["BUY", "SELL"],
+            key="multi_demo_direction"
+        )
+
+        demo_entry = st.number_input(
+            "Entry Price",
+            min_value=0.00001,
+            value=1.10000,
+            format="%.5f",
+            key="multi_demo_entry"
+        )
+
+        demo_units = st.number_input(
+            "Trade Size (Units)",
+            min_value=1,
+            value=1000,
+            key="multi_demo_units"
+        )
+
+        if st.button("Open Demo Trade", key="open_multi_demo"):
+
+            try:
+                existing = supabase.table("demo_trades") \
+                    .select("id") \
+                    .eq("user_id", user.id) \
+                    .eq("currency_pair", demo_pair) \
+                    .eq("status", "OPEN") \
+                    .execute()
+
+                if existing.data:
+                    st.warning(
+                        "You already have an open trade for this pair."
+                    )
+                else:
+                    supabase.table("demo_trades").insert({
                         "user_id": user.id,
                         "currency_pair": demo_pair,
                         "direction": demo_direction,
@@ -281,78 +281,72 @@ else:
                         "status": "OPEN"
                     }).execute()
 
-                    saved_trade = result.data[0]
-
-                    st.session_state.demo_trade = {
-                        "id": saved_trade["id"],
-                        "pair": demo_pair,
-                        "direction": demo_direction,
-                        "entry": demo_entry,
-                        "units": demo_units
-                    }
-
-                    st.success("Demo trade saved successfully!")
+                    st.success("Demo trade opened successfully!")
                     st.rerun()
 
-                except Exception as e:
-                    st.error(f"Could not save demo trade: {e}")
+            except Exception as e:
+                st.error(f"Could not open demo trade: {e}")
+
+        # Show all open trades
+        st.subheader("Your Open Demo Trades")
+
+        if open_trades.data:
+
+            for trade in open_trades.data:
+
+                st.divider()
+
+                st.write("Pair:", trade["currency_pair"])
+                st.write("Direction:", trade["direction"])
+                st.write("Entry Price:", trade["entry_price"])
+                st.write("Trade Units:", trade["trade_units"])
+
+                exit_price = st.number_input(
+                    f"Exit Price - {trade['currency_pair']}",
+                    min_value=0.00001,
+                    value=float(trade["entry_price"]),
+                    format="%.5f",
+                    key=f"exit_price_{trade['id']}"
+                )
+
+                if st.button(
+                    f"Close {trade['currency_pair']} Trade",
+                    key=f"close_trade_{trade['id']}"
+                ):
+
+                    entry = float(trade["entry_price"])
+                    units = float(trade["trade_units"])
+
+                    if trade["direction"] == "BUY":
+                        profit_loss = (exit_price - entry) * units
+                    else:
+                        profit_loss = (entry - exit_price) * units
+
+                    try:
+                        supabase.table("demo_trades").update({
+                            "exit_price": exit_price,
+                            "profit_loss": profit_loss,
+                            "status": "CLOSED"
+                        }).eq(
+                            "id", trade["id"]
+                        ).eq(
+                            "user_id", user.id
+                        ).eq(
+                            "status", "OPEN"
+                        ).execute()
+
+                        st.success(
+                            f"Trade closed. Profit/Loss: ${profit_loss:.2f}"
+                        )
+
+                        st.rerun()
+
+                    except Exception as e:
+                        st.error(f"Could not close trade: {e}")
 
         else:
-            trade = st.session_state.demo_trade
-
-            st.write("Open Demo Trade")
-            st.write("Pair:", trade["pair"])
-            st.write("Direction:", trade["direction"])
-            st.write("Entry:", trade["entry"])
-            st.write("Units:", trade["units"])
-
-            exit_price = st.number_input(
-                "Exit Price",
-                min_value=0.00001,
-                value=float(trade["entry"]),
-                format="%.5f",
-                key="demo_exit_price"
-            )
-
-            if st.button("Close Demo Trade"):
-
-                if trade["direction"] == "BUY":
-                    profit_loss = (
-                        exit_price - trade["entry"]
-                    ) * trade["units"]
-
-                else:
-                    profit_loss = (
-                        trade["entry"] - exit_price
-                    ) * trade["units"]
-
-                try:
-                    supabase.table("demo_trades").update({
-                        "exit_price": exit_price,
-                        "profit_loss": profit_loss,
-                        "status": "CLOSED",
-                        "closed_at": "now()"
-                    }).eq(
-                        "id", trade["id"]
-                    ).eq(
-                        "user_id", user.id
-                    ).execute()
-
-                    st.session_state.demo_balance += profit_loss
-                    st.session_state.demo_trade = None
-
-                    st.success(
-                        f"Demo trade closed. Profit/Loss: ${profit_loss:.2f}"
-                    )
-
-                    st.rerun()
-
-                except Exception as e:
-                    st.error(f"Could not close demo trade: {e}")
-                    
-                
-   
-        st.subheader("Forex Market Reference Rates")
+            st.info("You do not have any open demo trades.")
+            
 
         pairs = [
             ("EUR", "USD"),
