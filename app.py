@@ -1,5 +1,6 @@
 
 import streamlit as st
+from streamlit_autorefresh import st_autorefresh
 from supabase import create_client
 import urllib.request
 import json
