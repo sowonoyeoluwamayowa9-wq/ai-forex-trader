@@ -302,7 +302,8 @@ else:
                 st.write("Direction:", trade["direction"])
                 st.write("Entry Price:", trade["entry_price"])
                 st.write("Trade Units:", trade["trade_units"])
-
+                st.write("Stop-Loss:", trade.get("stop_loss"))
+                st.write("Take-Profit:", trade.get("take_profit"))
                 exit_price = st.number_input(
                     f"Exit Price - {trade['currency_pair']}",
                     min_value=0.00001,
