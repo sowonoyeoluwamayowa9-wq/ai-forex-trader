@@ -501,7 +501,9 @@ else:
         if st.button("Analyse All Markets"):
 
             pairs = ["EUR/USD", "GBP/USD", "USD/JPY"]
-
+            auto_demo_trading = True
+            auto_trade_score_limit = 80
+            auto_trade_units = 1000
             for pair in pairs:
 
                 prices, error = get_historical_prices(pair)
