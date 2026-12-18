@@ -204,7 +204,7 @@ else:
         st_autorefresh(interval=60 * 1000, key="demo_trade_refresh")
         # Calculate demo balance
         closed_trades = supabase.table("demo_trades") \
-            .select("profit_loss") \
+            .select("profit_loss, created_at, closed_at, status") \
             .eq("user_id", user.id) \
             .eq("status", "CLOSED") \
             .execute()
