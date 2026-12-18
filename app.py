@@ -493,11 +493,14 @@ else:
         st.subheader("Automatic Demo Analysis")
 
     
-        auto_trading_enabled = st.checkbox(
-            "Enable Automatic Demo Trading",
-            value=False,
-            key="auto_trading_checkbox"
+                auto_trading_choice = st.radio(
+            "Automatic Demo Trading",
+            ["OFF", "ON"],
+            index=0,
+            key="auto_trading_choice"
         )
+
+        auto_trading_enabled = auto_trading_choice == "ON"
 
         if auto_trading_enabled:
             st.success("Automatic Demo Trading is ON")
