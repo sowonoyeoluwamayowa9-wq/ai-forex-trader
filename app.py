@@ -290,6 +290,59 @@ else:
                 st.error(f"Could not open demo trade: {e}")
 
         # Show all open trades
+        # Automatic Stop-Loss and Take-Profit Monitoring
+        for trade in (open_trades.data or []):
+
+            try:
+                prices, error = get_historical_prices(
+                    trade["currency_pair"].replace("/", "")
+                )
+
+                if not prices:
+                    continue
+
+                current_price = float(prices[-1])
+                entry = float(trade["entry_price"])
+                units = float(trade["trade_units"])
+                stop_loss = float(trade["stop_loss"])
+                take_profit = float(trade["take_profit"])
+
+                if trade["direction"] == "BUY":
+                    hit_stop = current_price <= stop_loss
+                    hit_target = current_price >= take_profit
+                    profit_loss = (current_price - entry) * units
+                else:
+                    hit_stop = current_price >= stop_loss
+                    hit_target = current_price <= take_profit
+                    profit_loss = (entry - current_price) * units
+
+                if hit_stop or hit_target:
+
+                    supabase.table("demo_trades").update({
+                        "exit_price": current_price,
+                        "profit_loss": profit_loss,
+                        "status": "CLOSED"
+                    }).eq(
+                        "id", trade["id"]
+                    ).eq(
+                        "user_id", user.id
+                    ).eq(
+                        "status", "OPEN"
+                    ).execute()
+
+                    if hit_stop:
+                        st.warning(
+                            f"Stop-Loss triggered for {trade['currency_pair']}."
+                        )
+                    else:
+                        st.success(
+                            f"Take-Profit reached for {trade['currency_pair']}."
+                        )
+
+            except Exception as e:
+                st.error(
+                    f"Automatic trade monitoring error: {e}"
+                )
         st.subheader("Your Open Demo Trades")
 
         if open_trades.data:
