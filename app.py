@@ -201,7 +201,7 @@ else:
         
         
         st.subheader("Demo Trading Simulator")
-
+        st_autorefresh(interval=60 * 1000, key="demo_trade_refresh")
         # Calculate demo balance
         closed_trades = supabase.table("demo_trades") \
             .select("profit_loss") \
