@@ -273,6 +273,15 @@ else:
             1 for trade in weekly_closed_trades
             if float(trade.get("profit_loss") or 0) < 0
         )
+        st.subheader("Weekly Trading Performance")
+
+        st.metric("Trades Closed This Week", len(weekly_closed_trades))
+
+        st.metric("Weekly Profit / Loss", f"${weekly_profit:.2f}")
+
+        st.metric("Winning Trades This Week", weekly_wins)
+
+        st.metric("Losing Trades This Week", weekly_losses)
         st.metric("Simulator Balance", f"${demo_balance:.2f}")
         st.metric("Starting Balance", "$1,000.00")
 
