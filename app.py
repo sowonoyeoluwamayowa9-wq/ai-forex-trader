@@ -52,9 +52,10 @@ def get_historical_prices(symbol, interval="1h", outputsize=50):
 
     except Exception as e:
         return None, str(e)
+        
 def analyse_market(prices):
     if prices is None or len(prices) < 30:
-        return "HOLD", "Not enough market data."
+        return "HOLD", "Not enough market data.", 0
 
     short_average = sum(prices[-10:]) / 10
     long_average = sum(prices[-30:]) / 30
@@ -66,16 +67,20 @@ def analyse_market(prices):
     if short_average > long_average and momentum > 0:
         signal = "BUY"
         reason = "Short-term average is above long-term average and momentum is rising."
+        confidence = 75
 
     elif short_average < long_average and momentum < 0:
         signal = "SELL"
         reason = "Short-term average is below long-term average and momentum is falling."
+        confidence = 75
 
     else:
         signal = "HOLD"
         reason = "Market direction is not sufficiently clear."
+        confidence = 50
 
-    return signal, reason     
+    return signal, reason, confidence
+    
 st.set_page_config(
     page_title="AI Forex Trader",
     page_icon="📈",
