@@ -507,7 +507,8 @@ else:
                     st.error(f"Could not analyse {pair}: {error}")
 
                 else:
-                    signal, reason = analyse_market(prices)
+                    signal, reason, confidence = analyse_market(prices)
+                    st.metric("Trade Confidence Score", f"{confidence}%")
                     st.info(f"Analysis: {reason}")
 
                     if signal == "BUY":
