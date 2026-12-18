@@ -573,7 +573,7 @@ else:
                                 f"Automatic demo trade error for {pair}: {e}"
                             )
                             if trade_score >= 80 and signal == "BUY":
-                            st.success("🚨 AI ALERT: Strong BUY opportunity detected!")
+                        st.success("🚨 AI ALERT: Strong BUY opportunity detected!")
 
                     elif trade_score >= 80 and signal == "SELL":
                         st.error("🚨 AI ALERT: Strong SELL opportunity detected!")
