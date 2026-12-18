@@ -1,6 +1,6 @@
 
 import streamlit as st
-from datetime import datetime
+from datetime import datetime, timedelta
 from streamlit_autorefresh import st_autorefresh
 from supabase import create_client
 import urllib.request
