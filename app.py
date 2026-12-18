@@ -529,7 +529,50 @@ else:
                         trade_score += 30
 
                     st.metric("AI Trade Score", f"{trade_score}/100")
-                    if trade_score >= 80 and signal == "BUY":
+                   
+                    
+                    # Automatic Demo Trade Execution
+                    if (
+                        trade_score >= 80
+                        and signal in ["BUY", "SELL"]
+                        and trend in ["UPTREND", "DOWNTREND"]
+                    ):
+
+                        try:
+                            latest_price = float(prices[-1])
+
+                            existing_trade = supabase.table("demo_trades") \
+                                .select("id") \
+                                .eq("user_id", user.id) \
+                                .eq("currency_pair", pair) \
+                                .eq("status", "OPEN") \
+                                .execute()
+
+                            if existing_trade.data:
+                                st.info(
+                                    f"An open demo trade already exists for {pair}."
+                                )
+
+                            else:
+                                supabase.table("demo_trades").insert({
+                                    "user_id": user.id,
+                                    "currency_pair": pair,
+                                    "direction": signal,
+                                    "entry_price": latest_price,
+                                    "trade_units": 1000,
+                                    "status": "OPEN"
+                                }).execute()
+
+                                st.success(
+                                    f"Automatic demo {signal} trade opened for {pair} "
+                                    f"at {latest_price}!"
+                                )
+
+                        except Exception as e:
+                            st.error(
+                                f"Automatic demo trade error for {pair}: {e}"
+                            )
+                            if trade_score >= 80 and signal == "BUY":
                         st.success("🚨 AI ALERT: Strong BUY opportunity detected!")
 
                     elif trade_score >= 80 and signal == "SELL":
