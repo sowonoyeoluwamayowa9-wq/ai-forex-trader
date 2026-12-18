@@ -223,6 +223,7 @@ else:
             "Total Profit / Loss",
             f"${total_profit:.2f}"
         )
+        st.metric("Open Trades", len(open_trades.data or []))
         # Load all open trades
         open_trades = supabase.table("demo_trades") \
             .select("*") \
