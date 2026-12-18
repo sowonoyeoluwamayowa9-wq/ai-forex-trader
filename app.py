@@ -1,5 +1,6 @@
 
 import streamlit as st
+import pandas as pd
 from datetime import datetime, timedelta
 from streamlit_autorefresh import st_autorefresh
 from supabase import create_client
@@ -315,6 +316,30 @@ else:
         st.metric("Winning Trades This Month", monthly_wins)
 
         st.metric("Losing Trades This Month", monthly_losses)
+        st.subheader("Trading Equity Curve")
+
+        equity_data = pd.DataFrame(closed_trades.data or [])
+
+        if not equity_data.empty:
+            equity_data = equity_data.dropna(subset=["closed_at"])
+            equity_data["closed_at"] = pd.to_datetime(
+                equity_data["closed_at"], utc=True
+            )
+            equity_data = equity_data.sort_values("closed_at")
+
+            equity_data["profit_loss"] = pd.to_numeric(
+                equity_data["profit_loss"], errors="coerce"
+            ).fillna(0)
+
+            equity_data["balance"] = (
+                1000 + equity_data["profit_loss"].cumsum()
+            )
+
+            st.line_chart(
+                equity_data.set_index("closed_at")["balance"]
+            )
+        else:
+            st.info("Close some demo trades to see your equity curve.")
         st.metric("Simulator Balance", f"${demo_balance:.2f}")
         st.metric("Starting Balance", "$1,000.00")
 
