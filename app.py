@@ -627,6 +627,42 @@ else:
 
             else:
                 st.info("Close some demo trades before strategy learning can begin.")
+                       st.subheader("BUY/SELL Performance Analysis")
+
+            buy_trades = [
+                trade for trade in closed_trades
+                if trade.get("direction") == "BUY"
+            ]
+
+            sell_trades = [
+                trade for trade in closed_trades
+                if trade.get("direction") == "SELL"
+            ]
+
+            winning_buys = [
+                trade for trade in buy_trades
+                if float(trade.get("profit_loss") or 0) > 0
+            ]
+
+            winning_sells = [
+                trade for trade in sell_trades
+                if float(trade.get("profit_loss") or 0) > 0
+            ]
+
+            buy_win_rate = (
+                len(winning_buys) / len(buy_trades) * 100
+                if buy_trades else 0
+            )
+
+            sell_win_rate = (
+                len(winning_sells) / len(sell_trades) * 100
+                if sell_trades else 0
+            )
+
+            st.metric("Total BUY Trades", len(buy_trades))
+            st.metric("Total SELL Trades", len(sell_trades))
+            st.metric("BUY Win Rate", f"{buy_win_rate:.1f}%")
+            st.metric("SELL Win Rate", f"{sell_win_rate:.1f}%")
             if demo_history.data:
                 st.dataframe(
                     demo_history.data,
