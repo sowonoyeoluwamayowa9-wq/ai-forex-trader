@@ -530,7 +530,7 @@ else:
 
         except Exception as e:
             st.error(f"Could not load trading history: {e}")
-                     st.subheader("Demo Trade History")
+            st.subheader("Demo Trade History")
 
         try:
             demo_history = supabase.table("demo_trades") \
