@@ -590,7 +590,16 @@ else:
                 float(trade.get("profit_loss") or 0)
                 for trade in closed_trades
             )
+            st.subheader("AI Trading Journal")
 
+            st.metric("Total Closed Trades", len(closed_trades))
+
+            st.metric("Winning Trades", len(winning_trades))
+
+            st.metric("Win Rate", f"{win_rate:.1f}%")
+
+            st.metric("Total Profit/Loss", f"${total_profit_loss:.2f}")
+            
             win_rate = (
                 len(winning_trades) / len(closed_trades) * 100
                 if closed_trades else 0
