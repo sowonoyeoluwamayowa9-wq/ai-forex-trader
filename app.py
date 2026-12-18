@@ -217,7 +217,12 @@ else:
         demo_balance = 1000.0 + total_profit
 
         st.metric("Simulator Balance", f"${demo_balance:.2f}")
+        st.metric("Starting Balance", "$1,000.00")
 
+        st.metric(
+            "Total Profit / Loss",
+            f"${total_profit:.2f}"
+        )
         # Load all open trades
         open_trades = supabase.table("demo_trades") \
             .select("*") \
