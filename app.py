@@ -295,8 +295,7 @@ else:
 
             try:
                 prices, error = get_historical_prices(
-                    trade["currency_pair"].replace("/", "")
-                )
+                    trade["currency_pair"]
 
                 if not prices:
                     continue
