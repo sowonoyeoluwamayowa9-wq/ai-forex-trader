@@ -533,7 +533,17 @@ else:
                         trade_score += 30
 
                     st.metric("AI Trade Score", f"{trade_score}/100")
+                    if trade_score >= 80 and signal == "BUY":
+                        st.success("🚨 AI ALERT: Strong BUY opportunity detected!")
 
+                    elif trade_score >= 80 and signal == "SELL":
+                        st.error("🚨 AI ALERT: Strong SELL opportunity detected!")
+
+                    elif trade_score < 60:
+                        st.warning("⚠️ AI ALERT: Weak trading setup. Be patient.")
+
+                    else:
+                        st.info("ℹ️ AI ALERT: Moderate trading setup.")
                     if trade_score >= 80:
                         st.success("Strong Trading Setup")
 
