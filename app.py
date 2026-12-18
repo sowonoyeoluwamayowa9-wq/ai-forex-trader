@@ -216,7 +216,30 @@ else:
         )
 
         demo_balance = 1000.0 + total_profit
+        today = datetime.now().date()
 
+        today_closed_trades = [
+            trade for trade in (closed_trades.data or [])
+            if trade.get("closed_at")
+            and datetime.fromisoformat(
+                trade["closed_at"].replace("Z", "+00:00")
+            ).date() == today
+        ]
+
+        today_profit = sum(
+            float(trade.get("profit_loss") or 0)
+            for trade in today_closed_trades
+        )
+
+        today_wins = sum(
+            1 for trade in today_closed_trades
+            if float(trade.get("profit_loss") or 0) > 0
+        )
+
+        today_losses = sum(
+            1 for trade in today_closed_trades
+            if float(trade.get("profit_loss") or 0) < 0
+    )
         st.metric("Simulator Balance", f"${demo_balance:.2f}")
         st.metric("Starting Balance", "$1,000.00")
 
