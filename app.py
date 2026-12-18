@@ -514,6 +514,7 @@ else:
                 else:
                     signal, reason, confidence, trend = analyse_market(prices)
                     st.metric("Trade Confidence Score", f"{confidence}%")
+                    st.write(f"Market Trend: {trend}")
                     st.info(f"Analysis: {reason}")
 
                     if signal == "BUY":
