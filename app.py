@@ -812,7 +812,7 @@ else:
                             ) * units
 
                     daily_loss_total = (
-                        closed_loss_total + open_trade_profit_loss
+                         closed_loss_total + open_trade_profit_loss
                     # Check whether trading is already locked today
                     daily_lock_check = supabase.table(
                         "daily_trading_locks"
