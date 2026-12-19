@@ -755,7 +755,7 @@ else:
                         .eq("status", "CLOSED") \
                         .execute()
 
-                    check_date = datetime.now().date()
+                    check_date = datetime.now(ZoneInfo("Africa/Lagos")).date()
 
                     daily_closed = [
                         trade for trade in (loss_check.data or [])
