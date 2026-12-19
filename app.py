@@ -886,9 +886,9 @@ else:
                                     "status", "OPEN"
                                 ).execute()
 
-                                 except Exception as e:
+                                except Exception as e:
                                 st.error(
-                                    f"Emergency closing error: {e}"
+                                f"Emergency closing error: {e}"
                                 )
                                 
                        st.warning(
