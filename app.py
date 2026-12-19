@@ -834,7 +834,7 @@ else:
                             "Automatic demo trading is locked until tomorrow."
                     )
                     # Lock trading when daily loss reaches $10
-                    if daily_loss_total <= -10 and not daily_trading_locked:
+                    if daily_loss_total <= 0 and not daily_trading_locked:
                         supabase.table("daily_trading_locks").insert({
                             "user_id": user.id,
                             "lock_date": check_date.isoformat()
