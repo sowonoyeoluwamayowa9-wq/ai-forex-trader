@@ -765,9 +765,54 @@ else:
                         ).date() == check_date
                     ]
 
-                    daily_loss_total = sum(
+                                            closed_loss_total = sum(
                         float(trade.get("profit_loss") or 0)
                         for trade in daily_closed
+                    )
+
+                    open_trade_profit_loss = 0.0
+                    open_loss_data_available = True
+
+                    current_open_trades = supabase.table("demo_trades") \
+                        .select("currency_pair, direction, entry_price, trade_units, created_at") \
+                        .eq("user_id", user.id) \
+                        .eq("status", "OPEN") \
+                        .execute()
+
+                    for open_trade in (current_open_trades.data or []):
+                        if not open_trade.get("created_at"):
+                            continue
+
+                        trade_date = datetime.fromisoformat(
+                            open_trade["created_at"].replace("Z", "+00:00")
+                        ).date()
+
+                        if trade_date != check_date:
+                            continue
+
+                        live_prices, live_error = get_historical_prices(
+                            open_trade["currency_pair"]
+                        )
+
+                        if live_error or not live_prices:
+                            open_loss_data_available = False
+                            continue
+
+                        current_price = float(live_prices[-1])
+                        entry = float(open_trade["entry_price"])
+                        units = float(open_trade["trade_units"])
+
+                        if open_trade["direction"] == "BUY":
+                            open_trade_profit_loss += (
+                                current_price - entry
+                            ) * units
+                        else:
+                            open_trade_profit_loss += (
+                                entry - current_price
+                            ) * units
+
+                    daily_loss_total = (
+                        closed_loss_total + open_trade_profit_loss
                     )
                     if daily_loss_total <= -10:
                         st.error(
