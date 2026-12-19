@@ -836,7 +836,7 @@ else:
                         }).execute()
 
                         daily_trading_locked = True
-                    )
+                     )
                     if not open_loss_data_available:
                        st.warning(
         "Cannot verify losses on open trades. Automatic demo entries are paused until market data is available."
