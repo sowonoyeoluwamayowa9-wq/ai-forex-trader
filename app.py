@@ -825,7 +825,7 @@ else:
                     ).execute()
 
                     daily_trading_locked = bool(
-                        daily_lock_check.data
+                    daily_lock_check.data
                     )
 
                     # Lock trading when daily loss reaches $10
