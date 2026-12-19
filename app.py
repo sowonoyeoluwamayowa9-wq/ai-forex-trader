@@ -765,7 +765,7 @@ else:
                         ).date() == check_date
                     ]
 
-                                            closed_loss_total = sum(
+                    closed_loss_total = sum(
                         float(trade.get("profit_loss") or 0)
                         for trade in daily_closed
                     )
