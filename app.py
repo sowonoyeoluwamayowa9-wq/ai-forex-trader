@@ -817,11 +817,11 @@ else:
                     if not open_loss_data_available:
                        st.warning(
         "Cannot verify losses on open trades. Automatic demo entries are paused until market data is available."
-    )
-elif daily_loss_total <= -10:
-    st.error(
+         )
+         elif daily_loss_total <= -10:
+         st.error(
         "Daily loss limit reached. Automatic demo entries are paused."
-    )
+         )
                     # Automatic Demo Trade Execution
                     if (
                        auto_trading_enabled
