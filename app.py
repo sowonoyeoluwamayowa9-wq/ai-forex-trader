@@ -847,6 +847,7 @@ else:
                     if (
                        auto_trading_enabled
                        and open_loss_data_available
+                       and not daily_trading_locked
                        and daily_loss_total > -10
                        and trade_score >= 80
                        and signal in ["BUY", "SELL"]
