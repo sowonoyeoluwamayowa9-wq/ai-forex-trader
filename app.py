@@ -833,6 +833,54 @@ else:
                         }).execute()
 
                         daily_trading_locked = True
+                    # Emergency close all open demo trades
+                        emergency_trades = supabase.table(
+                            "demo_trades"
+                        ).select("*").eq(
+                            "user_id", user.id
+                        ).eq(
+                            "status", "OPEN"
+                        ).execute()
+
+                        for emergency_trade in (emergency_trades.data or []):
+                            emergency_prices, emergency_error = get_historical_prices(
+                                emergency_trade["currency_pair"]
+                            )
+
+                            if emergency_error or not emergency_prices:
+                                st.warning(
+                                    f"Could not close {emergency_trade['currency_pair']}. "
+                                    "Market price unavailable."
+                                )
+                                continue
+
+                            emergency_price = float(emergency_prices[-1])
+                            emergency_entry = float(emergency_trade["entry_price"])
+                            emergency_units = float(emergency_trade["trade_units"])
+
+                            if emergency_trade["direction"] == "BUY":
+                                emergency_pl = (
+                                    emergency_price - emergency_entry
+                                ) * emergency_units
+                            else:
+                                emergency_pl = (
+                                    emergency_entry - emergency_price
+                                ) * emergency_units
+
+                            supabase.table("demo_trades").update({
+                                "exit_price": emergency_price,
+                                "profit_loss": emergency_pl,
+                                "status": "CLOSED",
+                                "closed_at": datetime.now(
+                                    ZoneInfo("Africa/Lagos")
+                                ).isoformat()
+                            }).eq(
+                                "id", emergency_trade["id"]
+                            ).eq(
+                                "user_id", user.id
+                            ).eq(
+                                "status", "OPEN"
+                            ).execute()
                     if not open_loss_data_available:
                        st.warning(
         "Cannot verify losses on open trades. Automatic demo entries are paused until market data is available."
