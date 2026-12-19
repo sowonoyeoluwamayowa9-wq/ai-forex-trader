@@ -780,15 +780,7 @@ else:
                         .execute()
 
                     for open_trade in (current_open_trades.data or []):
-                        if not open_trade.get("created_at"):
-                            continue
-
-                        trade_date = datetime.fromisoformat(
-                            open_trade["created_at"].replace("Z", "+00:00")
-                        ).date()
-
-                        if trade_date != check_date:
-                            continue
+                        
 
                         live_prices, live_error = get_historical_prices(
                             open_trade["currency_pair"]
