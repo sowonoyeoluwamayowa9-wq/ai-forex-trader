@@ -813,6 +813,27 @@ else:
 
                     daily_loss_total = (
                         closed_loss_total + open_trade_profit_loss
+                    # Check whether trading is already locked today
+                    daily_lock_check = supabase.table(
+                        "daily_trading_locks"
+                    ).select("user_id").eq(
+                        "user_id", user.id
+                    ).eq(
+                        "lock_date", check_date.isoformat()
+                    ).execute()
+
+                    daily_trading_locked = bool(
+                        daily_lock_check.data
+                    )
+
+                    # Lock trading when daily loss reaches $10
+                    if daily_loss_total <= -10 and not daily_trading_locked:
+                        supabase.table("daily_trading_locks").insert({
+                            "user_id": user.id,
+                            "lock_date": check_date.isoformat()
+                        }).execute()
+
+                        daily_trading_locked = True
                     )
                     if not open_loss_data_available:
                        st.warning(
