@@ -815,7 +815,7 @@ else:
                         closed_loss_total + open_trade_profit_loss
                     )
                     if not open_loss_data_available:
-    st.warning(
+                    st.warning(
         "Cannot verify losses on open trades. Automatic demo entries are paused until market data is available."
     )
 elif daily_loss_total <= -10:
