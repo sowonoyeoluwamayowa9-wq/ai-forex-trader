@@ -827,7 +827,12 @@ else:
                     daily_trading_locked = bool(
                     daily_lock_check.data
                     )
-
+                    if daily_trading_locked:
+                        st.error(
+                            "DAILY TRADING SHUTDOWN ACTIVE: "
+                            "Your $10 daily loss limit has been reached. "
+                            "Automatic demo trading is locked until tomorrow."
+                    )
                     # Lock trading when daily loss reaches $10
                     if daily_loss_total <= -10 and not daily_trading_locked:
                         supabase.table("daily_trading_locks").insert({
