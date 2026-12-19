@@ -825,6 +825,7 @@ else:
                     # Automatic Demo Trade Execution
                     if (
                        auto_trading_enabled
+                       and open_loss_data_available
                        and daily_loss_total > -10
                        and trade_score >= 80
                        and signal in ["BUY", "SELL"]
