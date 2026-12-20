@@ -298,6 +298,15 @@ else:
             "Today's Exness Profit/Loss",
             f"${st.session_state.exness_daily_pnl:,.2f}"
               )  
+            if st.session_state.exness_daily_pnl <= -10:
+            st.error(
+                "WARNING: Your daily Exness loss has reached $10. "
+                "Please stop demo trading and review your positions."
+            )
+        else:
+            st.success(
+                "Your Exness daily loss is currently within the $10 limit."
+            )
         st.subheader("Exness Open Positions")
 
         exness_positions = st.session_state.get(
