@@ -294,6 +294,10 @@ else:
             st.info("Connect your Exness Demo account to display its balance.")
 
         st.info("You are currently in demo mode.")
+        st.metric(
+            "Today's Exness Profit/Loss",
+            f"${st.session_state.exness_daily_pnl:,.2f}"
+              )  
         st.subheader("Exness Open Positions")
 
         exness_positions = st.session_state.get(
