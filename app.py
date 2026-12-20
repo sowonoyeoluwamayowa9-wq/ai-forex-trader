@@ -267,34 +267,34 @@ else:
 
         st.subheader("Exness Demo Account")
 
-        if st.session_state.exness_balance is not None:
+                if st.session_state.exness_balance is not None:
             exness_col1, exness_col2, exness_col3 = st.columns(3)
 
             exness_col1.metric(
                 "Exness Balance",
-        f"${float(st.session_state.exness_balance):,.2f}"
-        )
+                f"${float(st.session_state.exness_balance):,.2f}"
+            )
 
-        exness_col2.metric(
-            "Exness Equity",
-        f"${float(st.session_state.exness_equity):,.2f}"
-        if st.session_state.exness_equity is not None else "N/A"
-        )
+            exness_col2.metric(
+                "Exness Equity",
+                f"${float(st.session_state.exness_equity):,.2f}"
+                if st.session_state.exness_equity is not None else "N/A"
+            )
 
-        exness_col3.metric(
-            "Used Margin",
-            f"${float(st.session_state.exness_margin):,.2f}"
-        if st.session_state.exness_margin is not None else "N/A"
-        )
-  else:
-       st.info("Connect your Exness Demo account to display its balance.")
+            exness_col3.metric(
+                "Used Margin",
+                f"${float(st.session_state.exness_margin):,.2f}"
+                if st.session_state.exness_margin is not None else "N/A"
+            )
 
-       st.info("You are currently in demo mode.")
-       
-        
-        
+        else:
+            st.info("Connect your Exness Demo account to display its balance.")
+
+        st.info("You are currently in demo mode.")
+
         st.subheader("Demo Trading Simulator")
         st_autorefresh(interval=60 * 1000, key="demo_trade_refresh")
+
         # Calculate demo balance
         closed_trades = supabase.table("demo_trades") \
             .select("profit_loss, created_at, closed_at, status") \
