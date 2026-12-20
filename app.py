@@ -891,7 +891,7 @@ else:
                                    f"Emergency closing error: {e}"
                                 )
                                 
-                       st.warning(
+                            st.warning(
         "Cannot verify losses on open trades. Automatic demo entries are paused until market data is available."
          )
                     elif daily_loss_total <= -10:
