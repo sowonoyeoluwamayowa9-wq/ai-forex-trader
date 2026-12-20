@@ -442,7 +442,7 @@ else:
             "Daily Drawdown",
             f"{daily_drawdown:.2f}%"
         )
-            if daily_drawdown >= 5:
+        if daily_drawdown >= 5:
             st.warning(
                 "RISK WARNING: Daily drawdown has reached 5% or more."
             )
