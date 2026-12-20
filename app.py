@@ -380,6 +380,41 @@ else:
         st.metric("Weekly Profit/Loss", f"${weekly_profit:,.2f}")
         st.metric("Profitable Days", profitable_days)
         st.metric("Losing Days", losing_days)
+        st.subheader("Exness Monthly Performance Report")
+
+        from datetime import date
+        import calendar
+
+        today = date.today()
+        month_start = today.replace(day=1)
+
+        monthly_records = supabase.table(
+            "exness_daily_snapshots"
+        ).select("daily_pnl").eq(
+            "user_id", user.id
+        ).gte(
+            "snapshot_date", month_start.isoformat()
+        ).lte(
+            "snapshot_date", today.isoformat()
+        ).execute()
+
+        monthly_results = [
+            float(record["daily_pnl"])
+            for record in (monthly_records.data or [])
+            if record.get("daily_pnl") is not None
+        ]
+
+        monthly_profit = sum(monthly_results)
+        monthly_profitable_days = sum(
+            1 for result in monthly_results if result > 0
+        )
+        monthly_losing_days = sum(
+            1 for result in monthly_results if result < 0
+        )
+
+        st.metric("Monthly Profit/Loss", f"${monthly_profit:,.2f}")
+        st.metric("Monthly Profitable Days", monthly_profitable_days)
+        st.metric("Monthly Losing Days", monthly_losing_days)
         st.subheader("Exness Open Positions")
 
         exness_positions = st.session_state.get(
