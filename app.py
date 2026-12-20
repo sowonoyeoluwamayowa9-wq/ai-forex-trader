@@ -267,7 +267,7 @@ else:
 
         st.subheader("Exness Demo Account")
 
-                if st.session_state.exness_balance is not None:
+        if st.session_state.exness_balance is not None:
             exness_col1, exness_col2, exness_col3 = st.columns(3)
 
             exness_col1.metric(
