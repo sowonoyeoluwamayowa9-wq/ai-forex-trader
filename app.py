@@ -24,6 +24,7 @@ def get_forex_rate(base, quote):
     except Exception:
         return None
 
+
 def get_historical_prices(symbol, interval="1h", outputsize=50):
     try:
         api_key = st.secrets["TWELVE_DATA_API_KEY"]
@@ -48,17 +49,45 @@ def get_historical_prices(symbol, interval="1h", outputsize=50):
             return None, "Invalid market data response."
 
         if "values" not in data:
-            return None, data.get(
-                "message",
-                "No price data returned."
-            )
+            return None, data.get("message", "No price data returned.")
 
         if not isinstance(data["values"], list):
             return None, "Invalid price data format."
 
         if len(data["values"]) < 30:
-            return None, "Not enough market data. At least 30 prices are required."
+            return None, "Not enough market data."
 
+        # Check the timestamp of the latest price
+        latest_time = data["values"][0].get("datetime")
+
+        if not latest_time:
+            return None, "Latest price timestamp is missing."
+
+        exchange_timezone = data.get(
+            "meta", {}
+        ).get("exchange_timezone", "UTC")
+
+        latest_datetime = datetime.strptime(
+            latest_time, "%Y-%m-%d %H:%M:%S"
+        ).replace(tzinfo=ZoneInfo(exchange_timezone))
+
+        current_time = datetime.now(
+            ZoneInfo("Africa/Lagos")
+        )
+
+        latest_lagos_time = latest_datetime.astimezone(
+            ZoneInfo("Africa/Lagos")
+        )
+
+        age = current_time - latest_lagos_time
+
+        if age.total_seconds() < -300:
+            return None, "Market data timestamp is in the future."
+
+        if age.total_seconds() > 7200:
+            return None, "Market data is older than 2 hours. Trading analysis paused."
+
+        # Validate all prices
         prices = []
 
         for item in reversed(data["values"]):
@@ -80,6 +109,7 @@ def get_historical_prices(symbol, interval="1h", outputsize=50):
 
     except Exception as e:
         return None, str(e)
+        
         
         
 
