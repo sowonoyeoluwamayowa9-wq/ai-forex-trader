@@ -403,37 +403,59 @@ else:
             key="multi_demo_units"
         )
 
+        
         if st.button("Open Demo Trade", key="open_multi_demo"):
 
             try:
-                existing = supabase.table("demo_trades") \
-                    .select("id") \
-                    .eq("user_id", user.id) \
-                    .eq("currency_pair", demo_pair) \
-                    .eq("status", "OPEN") \
-                    .execute()
+                # Check today's trading shutdown
+                manual_check_date = datetime.now(
+                    ZoneInfo("Africa/Lagos")
+                ).date()
 
-                if existing.data:
-                    st.warning(
-                        "You already have an open trade for this pair."
+                manual_lock_check = supabase.table(
+                    "daily_trading_locks"
+                ).select("user_id").eq(
+                    "user_id", user.id
+                ).eq(
+                    "lock_date", manual_check_date.isoformat()
+                ).execute()
+
+                if manual_lock_check.data:
+                    st.error(
+                        "Daily trading shutdown is active. "
+                        "Manual demo trades are disabled until tomorrow."
                     )
-                else:
-                    supabase.table("demo_trades").insert({
-                        "user_id": user.id,
-                        "currency_pair": demo_pair,
-                        "direction": demo_direction,
-                        "entry_price": demo_entry,
-                        "trade_units": demo_units,
-                        "stop_loss": demo_entry * 0.995 if demo_direction == "BUY" else demo_entry * 1.005,
-                        "take_profit": demo_entry * 1.010 if demo_direction == "BUY" else demo_entry * 0.990,
-                        "status": "OPEN"
-                    }).execute()
 
-                    st.success("Demo trade opened successfully!")
-                    st.rerun()
+                else:
+                    existing = supabase.table("demo_trades") \
+                        .select("id") \
+                        .eq("user_id", user.id) \
+                        .eq("currency_pair", demo_pair) \
+                        .eq("status", "OPEN") \
+                        .execute()
+
+                    if existing.data:
+                        st.warning(
+                            "You already have an open trade for this pair."
+                        )
+                    else:
+                        supabase.table("demo_trades").insert({
+                            "user_id": user.id,
+                            "currency_pair": demo_pair,
+                            "direction": demo_direction,
+                            "entry_price": demo_entry,
+                            "trade_units": demo_units,
+                            "stop_loss": demo_entry * 0.995 if demo_direction == "BUY" else demo_entry * 1.005,
+                            "take_profit": demo_entry * 1.010 if demo_direction == "BUY" else demo_entry * 0.990,
+                            "status": "OPEN"
+                        }).execute()
+
+                        st.success("Demo trade opened successfully!")
+                        st.rerun()
 
             except Exception as e:
                 st.error(f"Could not open demo trade: {e}")
+                
 
         # Show all open trades
         # Automatic Stop-Loss and Take-Profit Monitoring
