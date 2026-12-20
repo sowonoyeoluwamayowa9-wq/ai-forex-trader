@@ -23,6 +23,7 @@ def get_forex_rate(base, quote):
 
     except Exception:
         return None
+
 def get_historical_prices(symbol, interval="1h", outputsize=50):
     try:
         api_key = st.secrets["TWELVE_DATA_API_KEY"]
@@ -43,18 +44,43 @@ def get_historical_prices(symbol, interval="1h", outputsize=50):
         response.raise_for_status()
         data = response.json()
 
-        if "values" not in data:
-            return None, data.get("message", "No price data returned.")
+        if not isinstance(data, dict):
+            return None, "Invalid market data response."
 
-        prices = [
-            float(item["close"])
-            for item in reversed(data["values"])
-        ]
+        if "values" not in data:
+            return None, data.get(
+                "message",
+                "No price data returned."
+            )
+
+        if not isinstance(data["values"], list):
+            return None, "Invalid price data format."
+
+        if len(data["values"]) < 30:
+            return None, "Not enough market data. At least 30 prices are required."
+
+        prices = []
+
+        for item in reversed(data["values"]):
+            try:
+                price = float(item["close"])
+
+                if price <= 0:
+                    return None, "Invalid market price detected."
+
+                prices.append(price)
+
+            except (ValueError, TypeError, KeyError):
+                return None, "Invalid price value received."
+
+        if len(prices) < 30:
+            return None, "Not enough valid market prices."
 
         return prices, None
 
     except Exception as e:
         return None, str(e)
+        
         
 
 def analyse_market(prices):
