@@ -885,29 +885,32 @@ else:
                                 ).eq(
                                     "status", "OPEN"
                                 ).execute()
-
                             except Exception as e:
                                 st.error(
-                                   f"Emergency closing error: {e}"
+                                    f"Emergency closing error: {e}"
                                 )
-                                
-                            st.warning(
-        "Cannot verify losses on open trades. Automatic demo entries are paused until market data is available."
-         )
+
+                    if not open_loss_data_available:
+                        st.warning(
+                            "Cannot verify losses on open trades. "
+                            "Automatic demo entries are paused until market data is available."
+                        )
                     elif daily_loss_total <= -10:
                         st.error(
-        "Daily loss limit reached. Automatic demo entries are paused."
-         )
+                            "Daily loss limit reached. "
+                            "Automatic demo entries are paused."
+                        )
+                            
                     # Automatic Demo Trade Execution
                     if (
-                       auto_trading_enabled
-                       and open_loss_data_available
-                       and not daily_trading_locked
-                       and daily_loss_total > -10
-                       and trade_score >= 80
-                       and signal in ["BUY", "SELL"]
-                       and trend in ["UPTREND", "DOWNTREND"]
-                       ):
+                        auto_trading_enabled
+                        and open_loss_data_available
+                        and not daily_trading_locked
+                        and daily_loss_total > -10
+                        and trade_score >= 80
+                        and signal in ["BUY", "SELL"]
+                        and trend in ["UPTREND", "DOWNTREND"]
+                    ):
 
                         try:
                             latest_price = float(prices[-1])
