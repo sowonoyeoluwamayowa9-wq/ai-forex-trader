@@ -291,7 +291,17 @@ else:
             st.info("Connect your Exness Demo account to display its balance.")
 
         st.info("You are currently in demo mode.")
+        st.subheader("Exness Open Positions")
 
+        exness_positions = st.session_state.get(
+            "exness_positions", []
+        )
+
+        if exness_positions:
+            st.write(f"Open positions: {len(exness_positions)}")
+            st.json(exness_positions)
+        else:
+            st.info("There are currently no open Exness positions.")
         st.subheader("Demo Trading Simulator")
         st_autorefresh(interval=60 * 1000, key="demo_trade_refresh")
 
