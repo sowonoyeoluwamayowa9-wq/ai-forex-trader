@@ -1354,7 +1354,7 @@ if st.button("Test Exness Read-Only Connection"):
             if not access_point:
                 raise ValueError(
                     "Exness did not return an account Access Point."
-                )
+            )
 
             account_data = exness_get_request(
                 access_point.rstrip("/"),
