@@ -1388,11 +1388,11 @@ if st.button("Test Exness Read-Only Connection"):
             if st.session_state.exness_balance is None:
                 raise ValueError(
                     "Exness did not return an account balance."
-                )
-        st.success("Exness read-only connection successful!")
+            )
+            st.success("Exness read-only connection successful!")
 
-        st.write("Account details:")
-        st.json(account_data)
+            st.write("Account details:")
+            st.json(account_data)
         
 
     except Exception as e:
