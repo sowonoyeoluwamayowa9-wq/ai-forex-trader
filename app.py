@@ -136,7 +136,7 @@ def analyse_market(prices):
         reason = "Short-term average is below long-term average and momentum is falling."
         confidence = 75
 
-    else:
+   else:
         signal = "HOLD"
         trend = "SIDEWAYS"
         reason = "Market direction is not sufficiently clear."
@@ -284,7 +284,7 @@ else:
             f"${float(st.session_state.exness_margin):,.2f}"
         if st.session_state.exness_margin is not None else "N/A"
         )
-else:
+  else:
        st.info("Connect your Exness Demo account to display its balance.")
 
        st.info("You are currently in demo mode.")
