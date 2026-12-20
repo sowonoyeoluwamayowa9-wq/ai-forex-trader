@@ -1530,9 +1530,12 @@ if st.button("Test Exness Read-Only Connection") or exness_refresh_count != st.s
             st.session_state.exness_balance = account_state.get("balance")
             st.session_state.exness_equity = account_state.get("equity")
             st.session_state.exness_margin = account_state.get("used_margin")
-            from datetime import date
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
 
-            today = date.today()
+            today = datetime.now(
+                ZoneInfo("Africa/Lagos")
+            ).date()
 
             daily_snapshot = supabase.table(
                 "exness_daily_snapshots"
