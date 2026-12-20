@@ -425,6 +425,31 @@ else:
         st.metric("Monthly Profit/Loss", f"${monthly_profit:,.2f}")
         st.metric("Monthly Profitable Days", monthly_profitable_days)
         st.metric("Monthly Losing Days", monthly_losing_days)
+        st.subheader("Exness Risk Management Dashboard")
+        starting_equity = st.session_state.get(
+            "exness_daily_starting_equity", 0
+        )
+
+        if starting_equity > 0:
+            daily_drawdown = (
+                -st.session_state.exness_daily_pnl
+                / starting_equity
+            ) * 100
+        else:
+            daily_drawdown = 0.0
+
+        st.metric(
+            "Daily Drawdown",
+            f"{daily_drawdown:.2f}%"
+        )
+            if daily_drawdown >= 5:
+            st.warning(
+                "RISK WARNING: Daily drawdown has reached 5% or more."
+            )
+        else:
+            st.success(
+                "Daily drawdown is currently below 5%."
+            )
         st.subheader("Exness Open Positions")
 
         exness_positions = st.session_state.get(
