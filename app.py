@@ -250,11 +250,44 @@ else:
         st.success("Welcome, " + user.email)
         st.subheader("Your Trading Dashboard")
 
+        if "exness_balance" not in st.session_state:
+            st.session_state.exness_balance = None
+
+        if "exness_equity" not in st.session_state:
+            st.session_state.exness_equity = None
+
+        if "exness_margin" not in st.session_state:
+            st.session_state.exness_margin = None
+
         col1, col2 = st.columns(2)
         col1.metric("Demo Balance", "$1,000")
         col2.metric("Open Trades", "0")
 
-        st.info("You are currently in demo mode.")
+        st.subheader("Exness Demo Account")
+
+        if st.session_state.exness_balance is not None:
+            exness_col1, exness_col2, exness_col3 = st.columns(3)
+
+            exness_col1.metric(
+                "Exness Balance",
+        f"${float(st.session_state.exness_balance):,.2f}"
+        )
+
+        exness_col2.metric(
+            "Exness Equity",
+        f"${float(st.session_state.exness_equity):,.2f}"
+        if st.session_state.exness_equity is not None else "N/A"
+        )
+
+        exness_col3.metric(
+            "Used Margin",
+            f"${float(st.session_state.exness_margin):,.2f}"
+        if st.session_state.exness_margin is not None else "N/A"
+        )
+else:
+    st.info("Connect your Exness Demo account to display its balance.")
+
+st.info("You are currently in demo mode.")
        
         
         
@@ -1330,7 +1363,14 @@ if st.button("Test Exness Read-Only Connection"):
                 f"/v1/trading/accounts/{account_id}/snapshot"
             )
 
-            snapshot = snapshot_data.get(
+            if "exness_balance" not in st.session_state:
+                st.session_state.exness_balance = None
+
+            if "exness_equity" not in st.session_state:
+                st.session_state.exness_equity = None
+
+            if "exness_margin" not in st.session_state:
+                st.session_state.exness_margin = None           snapshot = snapshot_data.get(
                 "snapshot", snapshot_data
             )
 
@@ -1338,11 +1378,11 @@ if st.button("Test Exness Read-Only Connection"):
                 "account_state", {}
             )
 
-            exness_balance = account_state.get("balance")
-            exness_equity = account_state.get("equity")
-            exness_margin = account_state.get("used_margin")
+            st.session_state.exness_balance = account_state.get("balance")
+            st.session_state.exness_equity = account_state.get("equity")
+            st.session_state.exness_margin = account_state.get("used_margin")
 
-            if exness_balance is None:
+            if st.session_state.exness_balance is None:
                 raise ValueError(
                     "Exness did not return an account balance."
                 )
