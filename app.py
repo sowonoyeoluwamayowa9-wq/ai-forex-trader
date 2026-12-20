@@ -124,7 +124,7 @@ def analyse_market(prices):
 
     momentum = short_average - previous_average
 
-    if short_average > long_average and momentum > 0:
+        if short_average > long_average and momentum > 0:
         signal = "BUY"
         trend = "UPTREND"
         reason = "Short-term average is above long-term average and momentum is rising."
@@ -136,7 +136,7 @@ def analyse_market(prices):
         reason = "Short-term average is below long-term average and momentum is falling."
         confidence = 75
 
-else:
+    else:
         signal = "HOLD"
         trend = "SIDEWAYS"
         reason = "Market direction is not sufficiently clear."
