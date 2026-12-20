@@ -390,7 +390,12 @@ else:
         from datetime import date
         import calendar
 
-        today = date.today()
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        today = datetime.now(
+            ZoneInfo("Africa/Lagos")
+        ).date()
         month_start = today.replace(day=1)
 
         monthly_records = supabase.table(
