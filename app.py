@@ -1372,8 +1372,9 @@ if st.button("Test Exness Read-Only Connection"):
                 st.session_state.exness_equity = None
 
             if "exness_margin" not in st.session_state:
-                st.session_state.exness_margin = None           
-                snapshot = snapshot_data.get(
+                st.session_state.exness_margin = None
+
+            snapshot = snapshot_data.get(
                 "snapshot", snapshot_data
             )
 
@@ -1388,7 +1389,8 @@ if st.button("Test Exness Read-Only Connection"):
             if st.session_state.exness_balance is None:
                 raise ValueError(
                     "Exness did not return an account balance."
-            )
+                )
+
             st.success("Exness read-only connection successful!")
 
             st.write("Account details:")
