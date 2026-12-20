@@ -1227,4 +1227,108 @@ def analyse_market(prices):
         return "HOLD"
         
 st.caption("AI Forex Trader | Development Version 4.0")
-    
+ # EXNESS READ-ONLY CONNECTION TEST
+
+import base64
+import hashlib
+import re
+import time
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+
+def exness_signed_headers(path):
+    api_key = st.secrets["EXN_API_KEY"]
+    private_text = st.secrets["EXN_PRIVATE_KEY"].strip()
+
+    raw_key = bytes.fromhex(private_text)
+
+    if len(raw_key) != 64:
+        raise ValueError("Invalid Exness private key length.")
+
+    signing_key = Ed25519PrivateKey.from_private_bytes(raw_key[:32])
+
+    timestamp = int(time.time() * 1000)
+
+    payload = json.dumps({
+        "api_key": api_key,
+        "idempotency_key": "",
+        "timestamp": timestamp,
+        "sign_version": 1,
+        "method": "GET",
+        "path": path,
+        "body_hash": base64.urlsafe_b64encode(
+            hashlib.sha256(b"").digest()
+        ).decode().rstrip("=")
+    }, separators=(",", ":")).encode("utf-8")
+
+    return {
+        "EXN-API-KEY": api_key,
+        "EXN-IDEMPOTENCY-KEY": "",
+        "EXN-TIMESTAMP": str(timestamp),
+        "EXN-SIGN-VERSION": "1",
+        "EXN-DATA": base64.urlsafe_b64encode(
+            payload
+        ).decode().rstrip("="),
+        "EXN-SIGN": base64.urlsafe_b64encode(
+            signing_key.sign(payload)
+        ).decode().rstrip("=")
+    }
+
+
+def exness_get_request(host, path):
+    headers = exness_signed_headers(path)
+
+    response = requests.get(
+        host + path,
+        headers=headers,
+        timeout=15,
+        allow_redirects=False
+    )
+
+    if response.status_code != 200:
+        raise ValueError(
+            f"Exness returned HTTP {response.status_code}"
+        )
+
+    return response.json()
+
+
+if st.button("Test Exness Read-Only Connection"):
+
+    try:
+        account_id = str(st.secrets["EXN_ACCOUNT_ID"]).strip()
+
+        if not re.fullmatch(r"[1-9][0-9]*", account_id):
+            raise ValueError("Invalid Exness account number.")
+
+        gateway = st.secrets[
+            "EXN_DISCOVERY_BASE_URL"
+        ].rstrip("/")
+
+        with st.spinner("Connecting securely to Exness..."):
+
+            discovery = exness_get_request(
+                gateway,
+                f"/v1/trading/access-point?account_id={account_id}"
+            )
+
+            access_point = discovery.get("access_point")
+
+            if not access_point:
+                raise ValueError(
+                    "Exness did not return an account Access Point."
+                )
+
+            account_data = exness_get_request(
+                access_point.rstrip("/"),
+                f"/v1/configuration/accounts/{account_id}/account"
+            )
+
+        st.success("Exness read-only connection successful!")
+
+        st.write("Account details:")
+        st.json(account_data)
+
+    except Exception as e:
+        st.error(f"Exness connection failed: {e}")   
