@@ -354,7 +354,12 @@ else:
 
         from datetime import date, timedelta
 
-        today = date.today()
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        today = datetime.now(
+            ZoneInfo("Africa/Lagos")
+        ).date()
         week_start = today - timedelta(days=today.weekday())
 
         weekly_records = supabase.table(
