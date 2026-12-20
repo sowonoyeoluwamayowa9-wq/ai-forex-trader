@@ -1224,10 +1224,30 @@ else:
                                 .eq("status", "OPEN") \
                                 .execute()
 
-                            if existing_trade.data:
+                            open_positions_result = supabase.table(
+                                "demo_trades"
+                            ).select("id").eq(
+                                "user_id", user.id
+                            ).eq(
+                                "status", "OPEN"
+                            ).execute()
+
+                            total_open_positions = len(
+                                open_positions_result.data or []
+                            )
+
+                            if total_open_positions >= 3:
+                                st.warning(
+                                    "Maximum of 3 open demo positions reached. "
+                                    "No additional demo trade will be opened."
+                                )
+
+                            elif existing_trade.data:
                                 st.info(
                                     f"An open demo trade already exists for {pair}."
                                 )
+
+                            else:
 
                             else:
                                 supabase.table("demo_trades").insert({
