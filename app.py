@@ -1388,7 +1388,7 @@ if st.button("Test Exness Read-Only Connection") or exness_refresh_count != st.s
             account_state = snapshot.get(
                 "account_state", {}
             )
-
+            st.session_state.exness_positions = snapshot.get("positions", [])
             st.session_state.exness_balance = account_state.get("balance")
             st.session_state.exness_equity = account_state.get("equity")
             st.session_state.exness_margin = account_state.get("used_margin")
