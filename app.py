@@ -113,6 +113,7 @@ def get_historical_prices(symbol, interval="1h", outputsize=50):
         
         
 
+
 def analyse_market(prices):
     if prices is None or len(prices) < 30:
         return "HOLD", "Not enough market data.", 0, "UNKNOWN"
@@ -124,7 +125,7 @@ def analyse_market(prices):
 
     momentum = short_average - previous_average
 
-        if short_average > long_average and momentum > 0:
+    if short_average > long_average and momentum > 0:
         signal = "BUY"
         trend = "UPTREND"
         reason = "Short-term average is above long-term average and momentum is rising."
@@ -143,6 +144,7 @@ def analyse_market(prices):
         confidence = 50
 
     return signal, reason, confidence, trend
+    
     
     
 st.set_page_config(
