@@ -1247,7 +1247,6 @@ else:
                                     f"An open demo trade already exists for {pair}."
                                 )
 
-                            else:
 
                             else:
                                 supabase.table("demo_trades").insert({
