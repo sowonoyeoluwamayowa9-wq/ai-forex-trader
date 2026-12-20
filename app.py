@@ -1402,7 +1402,10 @@ if st.button("Test Exness Read-Only Connection") or exness_refresh_count != st.s
             st.session_state.exness_balance = account_state.get("balance")
             st.session_state.exness_equity = account_state.get("equity")
             st.session_state.exness_margin = account_state.get("used_margin")
-
+            st.session_state.exness_floating_pnl = (
+                float(account_state.get("equity", 0))
+                - float(account_state.get("balance", 0))
+            )
             if st.session_state.exness_balance is None:
                 raise ValueError(
                     "Exness did not return an account balance."
