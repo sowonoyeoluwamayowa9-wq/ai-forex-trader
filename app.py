@@ -284,10 +284,10 @@ else:
             f"${float(st.session_state.exness_margin):,.2f}"
         if st.session_state.exness_margin is not None else "N/A"
         )
- else:
-    st.info("Connect your Exness Demo account to display its balance.")
+else:
+       st.info("Connect your Exness Demo account to display its balance.")
 
-st.info("You are currently in demo mode.")
+       st.info("You are currently in demo mode.")
        
         
         
