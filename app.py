@@ -312,7 +312,7 @@ else:
                 "PROFIT TARGET REACHED! Your Exness Demo account "
                 "has reached today's $50 profit target."
                     )
-           st.subheader("Exness Daily Performance Summary")
+        st.subheader("Exness Daily Performance Summary")
 
         if st.session_state.exness_balance is not None:
             st.metric(
