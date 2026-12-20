@@ -1393,7 +1393,11 @@ if st.button("Test Exness Read-Only Connection") or exness_refresh_count != st.s
 
             if "exness_margin" not in st.session_state:
                 st.session_state.exness_margin = None
+            if "exness_floating_pnl" not in st.session_state:
+                st.session_state.exness_floating_pnl = 0.0
 
+            if "exness_daily_pnl" not in st.session_state:
+                st.session_state.exness_daily_pnl = 0.0
             snapshot = snapshot_data.get(
                 "snapshot", snapshot_data
             )
