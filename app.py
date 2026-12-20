@@ -1455,7 +1455,10 @@ if st.button("Test Exness Read-Only Connection") or exness_refresh_count != st.s
             st.session_state.exness_daily_pnl = (
                 float(account_state.get("equity", 0))
                 - daily_starting_equity
-            )   
+            )
+             st.session_state.exness_daily_starting_equity = (
+                daily_starting_equity
+            )
             st.session_state.exness_floating_pnl = (
                 float(account_state.get("equity", 0))
                 - float(account_state.get("balance", 0))
