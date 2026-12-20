@@ -461,6 +461,26 @@ else:
             st.json(exness_positions)
         else:
             st.info("There are currently no open Exness positions.")
+        max_demo_positions = 3
+
+        open_demo_positions = st.session_state.get(
+            "open_trades", []
+        )
+
+        st.metric(
+            "Maximum Demo Positions",
+            f"{len(open_demo_positions)} / {max_demo_positions}"
+        )
+
+        if len(open_demo_positions) >= max_demo_positions:
+            st.warning(
+                "Maximum demo positions reached. "
+                "Do not open another demo trade."
+            )
+        else:
+            st.success(
+                "Demo position limit has not been reached."
+            )
         st.subheader("Demo Trading Simulator")
         st_autorefresh(interval=60 * 1000, key="demo_trade_refresh")
 
