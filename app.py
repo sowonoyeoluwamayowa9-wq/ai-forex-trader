@@ -307,6 +307,11 @@ else:
             st.success(
                 "Your Exness daily loss is currently within the $10 limit."
             )
+        if st.session_state.exness_daily_pnl >= 50:
+            st.success(
+                "PROFIT TARGET REACHED! Your Exness Demo account "
+                "has reached today's $50 profit target."
+                    )
         st.subheader("Exness Open Positions")
 
         exness_positions = st.session_state.get(
