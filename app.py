@@ -1325,7 +1325,27 @@ if st.button("Test Exness Read-Only Connection"):
                 access_point.rstrip("/"),
                 f"/v1/configuration/accounts/{account_id}/account"
             )
+            snapshot_data = exness_get_request(
+                access_point.rstrip("/"),
+                f"/v1/trading/accounts/{account_id}/snapshot"
+            )
 
+            snapshot = snapshot_data.get(
+                "snapshot", snapshot_data
+            )
+
+            account_state = snapshot.get(
+                "account_state", {}
+            )
+
+            exness_balance = account_state.get("balance")
+            exness_equity = account_state.get("equity")
+            exness_margin = account_state.get("used_margin")
+
+            if exness_balance is None:
+                raise ValueError(
+                    "Exness did not return an account balance."
+                )
         st.success("Exness read-only connection successful!")
 
         st.write("Account details:")
