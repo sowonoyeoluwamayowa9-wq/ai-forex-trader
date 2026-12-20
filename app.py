@@ -312,6 +312,30 @@ else:
                 "PROFIT TARGET REACHED! Your Exness Demo account "
                 "has reached today's $50 profit target."
                     )
+           st.subheader("Exness Daily Performance Summary")
+
+        if st.session_state.exness_balance is not None:
+            st.metric(
+                "Starting Equity",
+                f"${st.session_state.get('exness_daily_starting_equity', 0):,.2f}"
+            )
+
+            st.metric(
+                "Current Equity",
+                f"${float(st.session_state.exness_equity):,.2f}"
+            )
+
+            st.metric(
+                "Today's Profit/Loss",
+                f"${st.session_state.exness_daily_pnl:,.2f}"
+            )
+
+            if st.session_state.exness_daily_pnl >= 50:
+                st.success("Daily profit target reached: +$50!")
+            elif st.session_state.exness_daily_pnl <= -10:
+                st.error("Daily loss limit reached: -$10!")
+            else:
+                st.info("Daily performance is within your limits.")
         st.subheader("Exness Open Positions")
 
         exness_positions = st.session_state.get(
