@@ -758,11 +758,16 @@ else:
                 if trade["direction"] == "BUY":
                     hit_stop = current_price <= stop_loss
                     hit_target = current_price >= take_profit
-                    profit_loss = (current_price - entry) * units
+                    profit_loss_quote = (current_price - entry) * units
                 else:
                     hit_stop = current_price >= stop_loss
                     hit_target = current_price <= take_profit
-                    profit_loss = (entry - current_price) * units
+                    profit_loss_quote = (entry - current_price) * units
+
+if trade["currency_pair"].upper().endswith("/JPY"):
+    profit_loss = profit_loss_quote / current_price
+else:
+    profit_loss = profit_loss_quote
 
                 if hit_stop or hit_target:
 
