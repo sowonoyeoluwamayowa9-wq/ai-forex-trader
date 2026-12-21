@@ -511,6 +511,62 @@ else:
             "Maximum Risk Per Trade (1%)",
             f"${demo_risk_limit:,.2f}"
         )
+        st.subheader("Demo Risk Calculator")
+
+        risk_preview_pair = st.selectbox(
+            "Choose Forex Pair",
+            ["EUR/USD", "GBP/USD", "USD/JPY"],
+            key="risk_preview_pair"
+        )
+
+        if st.button(
+            "Calculate Position Size",
+            key="calculate_risk_preview"
+        ):
+            preview_prices, preview_error = get_historical_prices(
+                risk_preview_pair
+            )
+
+            if not preview_prices:
+                st.warning(
+                    f"Could not calculate position size: {preview_error}"
+                )
+            else:
+                preview_entry = float(preview_prices[-1])
+
+                preview_stop = (
+                    preview_entry * 0.995
+                )
+
+                preview_stop_distance = abs(
+                    preview_entry - preview_stop
+                )
+
+                if risk_preview_pair.endswith("/JPY"):
+                    preview_risk_per_unit = (
+                        preview_stop_distance / preview_stop
+                    )
+                else:
+                    preview_risk_per_unit = preview_stop_distance
+
+                preview_units = int(
+                    demo_risk_limit / preview_risk_per_unit
+                )
+
+                st.metric(
+                    "Estimated Trade Units",
+                    f"{preview_units:,}"
+                )
+
+                st.metric(
+                    "Maximum Risk",
+                    f"${demo_risk_limit:,.2f}"
+                )
+
+                st.metric(
+                    "Estimated Entry Price",
+                    f"{preview_entry:.5f}"
+                )
         today = datetime.now().date()
 
         today_closed_trades = [
