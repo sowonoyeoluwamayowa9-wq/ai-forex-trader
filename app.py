@@ -1064,16 +1064,21 @@ else:
                     entry = float(trade["entry_price"])
                     units = float(trade["trade_units"])
 
-                    if trade["direction"] == "BUY":
-                        profit_loss = (exit_price - entry) * units
-                    else:
-                        profit_loss = (entry - exit_price) * units
+                    profit_loss = calculate_profit_loss_usd(
+                        trade["currency_pair"],
+                        trade["direction"],
+                        entry,
+                        exit_price,
+                        units
+                    )
 
                     try:
                         supabase.table("demo_trades").update({
                             "exit_price": exit_price,
                             "profit_loss": profit_loss,
-                            "status": "CLOSED"
+                            "status": "CLOSED",
+                            "closed_at": get_lagos_now().isoformat()
+                        })
                         }).eq(
                             "id", trade["id"]
                         ).eq(
