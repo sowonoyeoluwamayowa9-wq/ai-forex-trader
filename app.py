@@ -1372,13 +1372,20 @@ else:
                                 emergency_units = float(emergency_trade["trade_units"])
 
                                 if emergency_trade["direction"] == "BUY":
-                                    emergency_pl = (
+                                    emergency_pl_quote = (
                                         emergency_price - emergency_entry
                                     ) * emergency_units
                                 else:
-                                    emergency_pl = (
+                                    emergency_pl_quote = (
                                         emergency_entry - emergency_price
                                     ) * emergency_units
+
+                                if emergency_trade["currency_pair"].upper().endswith("/JPY"):
+                                    emergency_pl = (
+                                        emergency_pl_quote / emergency_price
+                                    )
+                                else:
+                                    emergency_pl = emergency_pl_quote
 
                                 supabase.table("demo_trades").update({
                                     "exit_price": emergency_price,
