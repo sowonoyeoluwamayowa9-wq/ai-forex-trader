@@ -1013,13 +1013,13 @@ else:
                    hit_stop = current_price >= stop_loss
                    hit_target = current_price <= take_profit
 
-               profit_loss = calculate_profit_loss_usd(
+                profit_loss = calculate_profit_loss_usd(
                    trade["currency_pair"],
                    trade["direction"],
                    entry,
                    current_price,
                    units
-              )
+               )
 
                 if hit_stop or hit_target:
 
