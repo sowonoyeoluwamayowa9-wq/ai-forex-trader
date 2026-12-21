@@ -497,6 +497,20 @@ else:
         )
 
         demo_balance = 1000.0 + total_profit
+        # Demo Risk Information
+        demo_risk_limit = demo_balance * 0.01
+
+        st.subheader("Demo Risk Information")
+
+        st.metric(
+            "Current Demo Balance",
+            f"${demo_balance:,.2f}"
+        )
+
+        st.metric(
+            "Maximum Risk Per Trade (1%)",
+            f"${demo_risk_limit:,.2f}"
+        )
         today = datetime.now().date()
 
         today_closed_trades = [
