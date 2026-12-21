@@ -764,10 +764,10 @@ else:
                     hit_target = current_price <= take_profit
                     profit_loss_quote = (entry - current_price) * units
 
-if trade["currency_pair"].upper().endswith("/JPY"):
-    profit_loss = profit_loss_quote / current_price
-else:
-    profit_loss = profit_loss_quote
+               if trade["currency_pair"].upper().endswith("/JPY"):
+                  profit_loss = profit_loss_quote / current_price
+              else:
+                   profit_loss = profit_loss_quote
 
                 if hit_stop or hit_target:
 
