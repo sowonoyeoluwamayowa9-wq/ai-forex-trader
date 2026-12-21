@@ -1305,15 +1305,31 @@ else:
                         .eq("status", "CLOSED") \
                         .execute()
 
-                    check_date = datetime.now(ZoneInfo("Africa/Lagos")).date()
+                    check_date = get_lagos_date()
 
-                    daily_closed = [
-                        trade for trade in (loss_check.data or [])
-                        if trade.get("closed_at")
-                        and datetime.fromisoformat(
-                            trade["closed_at"].replace("Z", "+00:00")
-                        ).date() == check_date
-                    ]
+                    daily_closed = []
+
+                    for trade in (loss_check.data or []):
+                        closed_at = trade.get("closed_at")
+
+                        if not closed_at:
+                            continue
+
+                        closed_dt = datetime.fromisoformat(
+                            closed_at.replace("Z", "+00:00")
+                        )
+
+                        if closed_dt.tzinfo is None:
+                            closed_dt = closed_dt.replace(
+                                tzinfo=ZoneInfo("Africa/Lagos")
+                            )
+
+                        closed_dt = closed_dt.astimezone(
+                            ZoneInfo("Africa/Lagos")
+                        )
+
+                        if closed_dt.date() == check_date:
+                            daily_closed.append(trade)
 
                     closed_loss_total = sum(
                         float(trade.get("profit_loss") or 0)
