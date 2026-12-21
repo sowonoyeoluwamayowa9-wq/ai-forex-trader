@@ -1860,15 +1860,9 @@ def exness_get_request(host, path):
         )
 
     return response.json()
+    
 
-
-exness_refresh_count = st_autorefresh(
-    interval=60 * 1000,
-    key="exness_auto_refresh"
-)
-
-if st.button("Test Exness Read-Only Connection") or exness_refresh_count != st.session_state.get("last_exness_refresh_count", -1):
-    st.session_state.last_exness_refresh_count = exness_refresh_count
+if st.button("Test Exness Read-Only Connection"):
 
     try:
         account_id = str(st.secrets["EXN_ACCOUNT_ID"]).strip()
