@@ -766,7 +766,7 @@ else:
 
                 if trade["currency_pair"].upper().endswith("/JPY"):
                    profit_loss = profit_loss_quote / current_price
-               else:
+                else:
                    profit_loss = profit_loss_quote
 
                 if hit_stop or hit_target:
