@@ -59,9 +59,8 @@ def get_historical_prices(symbol, interval="1h", outputsize=50):
 
         # Check the timestamp of the latest price
         latest_time = data["values"][0].get("datetime")
-        st.write("Latest 3 candle timestamps:", [
-        item.get("datetime") for item in data["values"][:3]
-        ])
+        for item in data["values"][:3]:
+        st.write("Candle timestamp:", item.get("datetime"))
         st.write("Latest market timestamp:", latest_time)
         if not latest_time:
             return None, "Latest price timestamp is missing."
