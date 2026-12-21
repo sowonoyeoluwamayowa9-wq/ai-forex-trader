@@ -74,7 +74,7 @@ def get_historical_prices(symbol, interval="1h", outputsize=50):
         current_time = datetime.now(
             ZoneInfo("Africa/Lagos")
         )
-
+        st.write("App current Lagos time:", current_time)
         latest_lagos_time = latest_datetime.astimezone(
             ZoneInfo("Africa/Lagos")
         )
