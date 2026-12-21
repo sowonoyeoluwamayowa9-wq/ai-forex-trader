@@ -1859,7 +1859,7 @@ def exness_get_request(host, path):
     return response.json()
     
 
-if st.button("Test Exness Read-Only Connection"):
+if st.session_state.user is not None and st.button("Test Exness Read-Only Connection"):
 
     try:
         account_id = str(st.secrets["EXN_ACCOUNT_ID"]).strip()
