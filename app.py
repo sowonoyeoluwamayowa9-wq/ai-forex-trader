@@ -656,15 +656,18 @@ else:
                         estimated_units * risk_per_unit
                     )
 
-                    estimated_profit = (
-                        estimated_units
-                        * abs(target_price - entry_price)
-                        / (
-                            stop_price
-                            if risk_preview_pair.endswith("/JPY")
-                            else 1
+                            
+                    if risk_preview_pair.endswith("/JPY"):
+                        estimated_profit = (
+                            estimated_units
+                            * abs(target_price - entry_price)
+                            / target_price
                         )
-                    )
+                    else:
+                        estimated_profit = (
+                            estimated_units
+                            * abs(target_price - entry_price)
+                        )
 
                     st.metric(
                         "Estimated Entry Price",
