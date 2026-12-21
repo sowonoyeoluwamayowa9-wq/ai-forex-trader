@@ -1040,7 +1040,7 @@ else:
                         st.warning(
                             f"Stop-Loss triggered for {trade['currency_pair']}."
                         )
-                    else:
+                else:
                         st.success(
                             f"Take-Profit reached for {trade['currency_pair']}."
                         )
