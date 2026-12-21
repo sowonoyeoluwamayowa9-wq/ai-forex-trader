@@ -1036,7 +1036,7 @@ else:
                        "status", "OPEN"
                    ).execute()
 
-                    if hit_stop:
+                if hit_stop:
                         st.warning(
                             f"Stop-Loss triggered for {trade['currency_pair']}."
                         )
