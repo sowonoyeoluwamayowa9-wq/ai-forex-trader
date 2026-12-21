@@ -1765,18 +1765,7 @@ else:
     except Exception as e:
         st.error(f"Session check error: {e}")
 def analyse_market(prices):
-    if prices is None or len(prices) < 30:
-        return "HOLD"
-
-    short_average = sum(prices[-10:]) / 10
-    long_average = sum(prices[-30:]) / 30
-
-    if short_average > long_average:
-        return "BUY"
-    elif short_average < long_average:
-        return "SELL"
-    else:
-        return "HOLD"
+    
         
 st.caption("AI Forex Trader | Development Version 4.0")
  # EXNESS READ-ONLY CONNECTION TEST
