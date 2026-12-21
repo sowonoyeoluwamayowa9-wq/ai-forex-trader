@@ -1360,14 +1360,13 @@ else:
                         entry = float(open_trade["entry_price"])
                         units = float(open_trade["trade_units"])
 
-                        if open_trade["direction"] == "BUY":
-                            open_trade_profit_loss += (
-                                current_price - entry
-                            ) * units
-                        else:
-                            open_trade_profit_loss += (
-                                entry - current_price
-                            ) * units
+                        open_trade_profit_loss += calculate_profit_loss_usd(
+                            open_trade["currency_pair"],
+                            open_trade["direction"],
+                            entry,
+                            current_price,
+                            units
+                        )
 
                     daily_loss_total = (
                         closed_loss_total + open_trade_profit_loss
