@@ -1433,7 +1433,14 @@ else:
                     risk_demo_balance = 1000.0 + risk_total_profit
 
                     # Maximum risk: 1% of demo balance
-                    risk_amount = risk_demo_balance * 0.01       
+                    if risk_demo_balance <= 0:
+                        risk_amount = 0.0
+                        st.error(
+                            "Demo balance is zero or negative. "
+                            "Automatic demo entries are disabled."
+                        )
+                    else:
+                        risk_amount = risk_demo_balance * 0.01       
                     # Automatic Demo Trade Execution
                     if (
                         auto_trading_enabled
