@@ -1312,9 +1312,9 @@ else:
                                     "currency_pair": pair,
                                     "direction": signal,
                                     "entry_price": latest_price,
-                                    "trade_units": 1000,
-                                    "stop_loss": latest_price * 0.995 if signal == "BUY" else latest_price * 1.005,
-                                    "take_profit": latest_price * 1.010 if signal == "BUY" else latest_price * 0.990,
+                                    "trade_units": calculated_units,
+                                    "stop_loss": stop_loss_price,
+                                    "take_profit": take_profit_price,
                                     "status": "OPEN"
                                 }).execute()
 
