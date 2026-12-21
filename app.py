@@ -174,6 +174,11 @@ supabase = st.session_state.supabase_client
 
 if "user" not in st.session_state:
     st.session_state.user = None
+if "exness_daily_pnl" not in st.session_state:
+    st.session_state.exness_daily_pnl = 0.0
+
+if "exness_daily_starting_equity" not in st.session_state:
+    st.session_state.exness_daily_starting_equity = 0.0
 
 if st.session_state.user is None:
 
