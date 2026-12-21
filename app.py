@@ -1007,17 +1007,18 @@ else:
 
                 if hit_stop or hit_target:
 
-                    supabase.table("demo_trades").update({
-                        "exit_price": current_price,
-                        "profit_loss": profit_loss,
-                        "status": "CLOSED"
-                    }).eq(
-                        "id", trade["id"]
-                    ).eq(
-                        "user_id", user.id
-                    ).eq(
-                        "status", "OPEN"
-                    ).execute()
+                   supabase.table("demo_trades").update({
+                       "exit_price": current_price,
+                       "profit_loss": profit_loss,
+                       "status": "CLOSED",
+                       "closed_at": get_lagos_now().isoformat()
+                   }).eq(
+                       "id", trade["id"]
+                   ).eq(
+                       "user_id", user.id
+                   ).eq(
+                       "status", "OPEN"
+                   ).execute()
 
                     if hit_stop:
                         st.warning(
