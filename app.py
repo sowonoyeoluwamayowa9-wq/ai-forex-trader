@@ -577,7 +577,7 @@ else:
                     "Estimated Entry Price",
                     f"{preview_entry:.5f}"
                 )
-                        st.subheader("Stop-Loss and Take-Profit Calculator")
+        st.subheader("Stop-Loss and Take-Profit Calculator")
 
         trade_direction = st.selectbox(
             "Trade Direction",
