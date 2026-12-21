@@ -1009,7 +1009,7 @@ else:
                 if trade["direction"] == "BUY":
                    hit_stop = current_price <= stop_loss
                    hit_target = current_price >= take_profit
-            else:
+        else:
                    hit_stop = current_price >= stop_loss
                    hit_target = current_price <= take_profit
 
