@@ -1447,6 +1447,7 @@ else:
                         and open_loss_data_available
                         and not daily_trading_locked
                         and daily_loss_total > -10
+                        and risk_amount > 0
                         and trade_score >= 80
                         and signal in ["BUY", "SELL"]
                         and trend in ["UPTREND", "DOWNTREND"]
