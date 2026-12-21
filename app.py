@@ -566,6 +566,7 @@ else:
                     "Estimated Trade Units",
                     f"{preview_units:,}"
                 )
+                
 
                 st.metric(
                     "Maximum Risk",
@@ -576,6 +577,92 @@ else:
                     "Estimated Entry Price",
                     f"{preview_entry:.5f}"
                 )
+                        st.subheader("Stop-Loss and Take-Profit Calculator")
+
+        trade_direction = st.selectbox(
+            "Trade Direction",
+            ["BUY", "SELL"],
+            key="risk_trade_direction"
+        )
+
+        stop_loss_percent = st.number_input(
+            "Stop-Loss Percentage",
+            min_value=0.1,
+            max_value=5.0,
+            value=0.5,
+            step=0.1,
+            key="risk_sl_percent"
+        )
+
+        take_profit_percent = st.number_input(
+            "Take-Profit Percentage",
+            min_value=0.1,
+            max_value=10.0,
+            value=1.0,
+            step=0.1,
+            key="risk_tp_percent"
+        )
+
+        if st.button(
+            "Calculate Stop-Loss and Take-Profit",
+            key="calculate_sl_tp"
+        ):
+            if risk_preview_pair.endswith("/JPY"):
+                quote_conversion = 1 / preview_entry
+            else:
+                quote_conversion = 1.0
+
+            if trade_direction == "BUY":
+                stop_price = preview_entry * (
+                    1 - stop_loss_percent / 100
+                )
+                target_price = preview_entry * (
+                    1 + take_profit_percent / 100
+                )
+            else:
+                stop_price = preview_entry * (
+                    1 + stop_loss_percent / 100
+                )
+                target_price = preview_entry * (
+                    1 - take_profit_percent / 100
+                )
+
+            estimated_loss = (
+                preview_units
+                * abs(preview_entry - stop_price)
+                * quote_conversion
+            )
+
+            estimated_profit = (
+                preview_units
+                * abs(target_price - preview_entry)
+                * quote_conversion
+            )
+
+            st.metric(
+                "Stop-Loss Price",
+                f"{stop_price:.5f}"
+            )
+
+            st.metric(
+                "Take-Profit Price",
+                f"{target_price:.5f}"
+            )
+
+            st.metric(
+                "Estimated Loss",
+                f"${estimated_loss:,.2f}"
+            )
+
+            st.metric(
+                "Estimated Profit",
+                f"${estimated_profit:,.2f}"
+            )
+
+            st.metric(
+                "Risk-to-Reward Ratio",
+                f"1:{take_profit_percent / stop_loss_percent:.2f}"
+            )
         today = datetime.now().date()
 
         today_closed_trades = [
