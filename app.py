@@ -531,6 +531,25 @@ else:
         )
 
         demo_balance = 1000.0 + total_profit
+        open_trade_count = supabase.table("demo_trades").select(
+            "id", count="exact"
+        ).eq(
+            "user_id", user.id
+        ).eq(
+            "status", "OPEN"
+        ).execute().count or 0
+
+        col1, col2 = st.columns(2)
+
+        col1.metric(
+            "Demo Balance",
+            f"${demo_balance:,.2f}"
+        )
+
+        col2.metric(
+            "Open Trades",
+            open_trade_count
+        )
         # Demo Risk Information
         demo_risk_limit = demo_balance * 0.01
 
