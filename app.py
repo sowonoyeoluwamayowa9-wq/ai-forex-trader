@@ -299,10 +299,6 @@ else:
         if "exness_margin" not in st.session_state:
             st.session_state.exness_margin = None
 
-        col1, col2 = st.columns(2)
-        col1.metric("Demo Balance", "$1,000")
-        col2.metric("Open Trades", "0")
-
         st.subheader("Exness Demo Account")
 
         if st.session_state.exness_balance is not None:
