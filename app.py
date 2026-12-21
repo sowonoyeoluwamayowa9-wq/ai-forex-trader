@@ -1271,6 +1271,42 @@ else:
 
 
                             else:
+                                stop_loss_price = (
+                                    latest_price * 0.995
+                                    if signal == "BUY"
+                                    else latest_price * 1.005
+                                )
+
+                                take_profit_price = (
+                                    latest_price * 1.010
+                                    if signal == "BUY"
+                                    else latest_price * 0.990
+                                )
+
+                                stop_distance = abs(
+                                    latest_price - stop_loss_price
+                                )
+
+                                if pair.endswith("/JPY"):
+                                    risk_per_unit = (
+                                        stop_distance / stop_loss_price
+                                    )
+                                else:
+                                    risk_per_unit = stop_distance
+
+                                if risk_per_unit <= 0 or risk_amount <= 0:
+                                    raise ValueError(
+                                        "Invalid risk or stop-loss calculation."
+                                    )
+
+                                calculated_units = int(
+                                    risk_amount / risk_per_unit
+                                )
+
+                                if calculated_units < 1:
+                                    raise ValueError(
+                                        "Calculated trade size is too small."
+                                    )
                                 supabase.table("demo_trades").insert({
                                     "user_id": user.id,
                                     "currency_pair": pair,
