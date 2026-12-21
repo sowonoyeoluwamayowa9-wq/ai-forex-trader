@@ -1427,29 +1427,19 @@ else:
                                 emergency_entry = float(emergency_trade["entry_price"])
                                 emergency_units = float(emergency_trade["trade_units"])
 
-                                if emergency_trade["direction"] == "BUY":
-                                    emergency_pl_quote = (
-                                        emergency_price - emergency_entry
-                                    ) * emergency_units
-                                else:
-                                    emergency_pl_quote = (
-                                        emergency_entry - emergency_price
-                                    ) * emergency_units
-
-                                if emergency_trade["currency_pair"].upper().endswith("/JPY"):
-                                    emergency_pl = (
-                                        emergency_pl_quote / emergency_price
-                                    )
-                                else:
-                                    emergency_pl = emergency_pl_quote
+                                emergency_pl = calculate_profit_loss_usd(
+                                    emergency_trade["currency_pair"],
+                                    emergency_trade["direction"],
+                                    emergency_entry,
+                                    emergency_price,
+                                    emergency_units
+                                )
 
                                 supabase.table("demo_trades").update({
                                     "exit_price": emergency_price,
                                     "profit_loss": emergency_pl,
                                     "status": "CLOSED",
-                                    "closed_at": datetime.now(
-                                        ZoneInfo("Africa/Lagos")
-                                    ).isoformat()
+                                    "closed_at": get_lagos_now().isoformat()
                                 }).eq(
                                     "id", emergency_trade["id"]
                                 ).eq(
