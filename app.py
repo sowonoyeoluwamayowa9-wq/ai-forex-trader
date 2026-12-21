@@ -1791,10 +1791,7 @@ else:
 
     except Exception as e:
         st.error(f"Session check error: {e}")
-def analyse_market(prices):
-    
         
-st.caption("AI Forex Trader | Development Version 4.0")
  # EXNESS READ-ONLY CONNECTION TEST
 
 import base64
