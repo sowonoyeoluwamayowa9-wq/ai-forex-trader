@@ -1207,7 +1207,24 @@ else:
                             "Daily loss limit reached. "
                             "Automatic demo entries are paused."
                         )
-                            
+                    # Calculate current demo balance for risk sizing
+                    risk_closed_trades = supabase.table(
+                        "demo_trades"
+                    ).select("profit_loss").eq(
+                        "user_id", user.id
+                    ).eq(
+                        "status", "CLOSED"
+                    ).execute()
+
+                    risk_total_profit = sum(
+                        float(item.get("profit_loss") or 0)
+                        for item in (risk_closed_trades.data or [])
+                    )
+
+                    risk_demo_balance = 1000.0 + risk_total_profit
+
+                    # Maximum risk: 1% of demo balance
+                    risk_amount = risk_demo_balance * 0.01       
                     # Automatic Demo Trade Execution
                     if (
                         auto_trading_enabled
