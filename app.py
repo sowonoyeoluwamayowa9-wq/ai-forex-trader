@@ -69,7 +69,6 @@ def get_historical_prices(symbol, interval="1h", outputsize=50):
         exchange_timezone = data.get(
             "meta", {}
         ).get("exchange_timezone", "UTC")
-        st.json(data.get("meta", {}))
         latest_datetime = datetime.strptime(
             latest_time, "%Y-%m-%d %H:%M:%S"
         ).replace(tzinfo=ZoneInfo(exchange_timezone))
