@@ -1891,7 +1891,20 @@ if st.button("Test Exness Read-Only Connection") or exness_refresh_count != st.s
                 daily_starting_equity = float(
                     daily_snapshot.data[0]["starting_equity"]
                 )
+            if daily_starting_equity <= 0:
+                daily_starting_equity = float(
+                    account_state.get("equity", 0)
+                )
 
+                supabase.table(
+                    "exness_daily_snapshots"
+                ).update({
+                    "starting_equity": daily_starting_equity
+                }).eq(
+                    "user_id", user.id
+                ).eq(
+                    "snapshot_date", today.isoformat()
+                ).execute()
             st.session_state.exness_daily_pnl = (
                 float(account_state.get("equity", 0))
                 - daily_starting_equity
