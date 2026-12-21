@@ -113,6 +113,40 @@ def get_historical_prices(symbol, interval="1h", outputsize=50):
         
 
 
+def get_lagos_now():
+    return datetime.now(ZoneInfo("Africa/Lagos"))
+
+
+def get_lagos_date():
+    return get_lagos_now().date()
+
+
+def calculate_profit_loss_usd(
+    pair,
+    direction,
+    entry_price,
+    exit_price,
+    units
+):
+    entry_price = float(entry_price)
+    exit_price = float(exit_price)
+    units = float(units)
+
+    if entry_price <= 0 or exit_price <= 0 or units <= 0:
+        raise ValueError("Invalid trade price or trade size.")
+
+    if direction == "BUY":
+        profit_loss_quote = (exit_price - entry_price) * units
+    elif direction == "SELL":
+        profit_loss_quote = (entry_price - exit_price) * units
+    else:
+        raise ValueError("Trade direction must be BUY or SELL.")
+
+    if pair.upper().endswith("/JPY"):
+        return profit_loss_quote / exit_price
+
+    return profit_loss_quote
+
 def analyse_market(prices):
     if prices is None or len(prices) < 30:
         return "HOLD", "Not enough market data.", 0, "UNKNOWN"
