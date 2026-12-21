@@ -34,7 +34,7 @@ def get_historical_prices(symbol, interval="1h", outputsize=50):
             params={
                 "symbol": symbol,
                 "interval": interval,
-                "outputsize": outputsize
+                "outputsize": outputsize,
                 "timezone": "UTC"
             },
             headers={
