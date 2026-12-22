@@ -1986,6 +1986,14 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
                 raise ValueError(
                     "Exness did not return an account balance."
             )
+            supabase.table("exness_account_snapshots").upsert({
+                "user_id": user.id,
+                "balance": float(st.session_state.exness_balance),
+                "equity": float(st.session_state.exness_equity),
+                "used_margin": float(st.session_state.exness_margin or 0),
+                "floating_pnl": float(st.session_state.exness_floating_pnl),
+                "updated_at": get_lagos_now().isoformat()
+            }, on_conflict="user_id").execute()
 
             st.success("Exness read-only connection successful!")
 
