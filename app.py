@@ -1137,10 +1137,11 @@ else:
        
         st.subheader("Risk Management Calculator")
 
-        account_balance = st.number_input(
-            "Demo Account Balance ($)",
-            min_value=10.0,
-            value=1000.0
+        account_balance = float(demo_balance)
+
+        st.metric(
+            "Demo Account Balance",
+            f"${account_balance:,.2f}"
         )
 
         risk_percent = st.slider(
