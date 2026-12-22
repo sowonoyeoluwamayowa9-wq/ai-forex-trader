@@ -302,7 +302,7 @@ else:
             st.session_state.exness_floating_pnl = 0.0
 
 # Restore the latest saved Exness account information
- try:
+try:
     saved_exness = supabase.table(
         "exness_account_snapshots"
     ).select("*").eq(
