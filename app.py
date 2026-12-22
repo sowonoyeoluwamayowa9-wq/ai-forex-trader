@@ -1991,7 +1991,7 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
 
             st.write("Account details:")
             st.json(account_data)
-        
+            st.rerun()
 
     except Exception as e:
         st.error(f"Exness connection failed: {e}")   
