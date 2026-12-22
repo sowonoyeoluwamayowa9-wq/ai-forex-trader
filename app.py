@@ -1094,7 +1094,7 @@ else:
                             "status": "CLOSED",
                             "closed_at": get_lagos_now().isoformat()
                         })
-                        ).eq(
+                        .eq(
                             "id", trade["id"]
                         ).eq(
                             "user_id", user.id
