@@ -555,6 +555,65 @@ else:
         )
 
         demo_balance = 1000.0 + total_profit
+        
+        # Save or restore today's demo starting equity
+        demo_check_date = get_lagos_date()
+
+        today_closed_profit = 0.0
+
+        for item in (closed_trades.data or []):
+            closed_at = item.get("closed_at")
+
+            if not closed_at:
+                continue
+
+            closed_dt = datetime.fromisoformat(
+                closed_at.replace("Z", "+00:00")
+            )
+
+            if closed_dt.tzinfo is None:
+                closed_dt = closed_dt.replace(
+                    tzinfo=ZoneInfo("Africa/Lagos")
+                )
+
+            closed_dt = closed_dt.astimezone(
+                ZoneInfo("Africa/Lagos")
+            )
+
+            if closed_dt.date() == demo_check_date:
+                today_closed_profit += float(
+                    item.get("profit_loss") or 0
+                )
+
+        demo_starting_equity = (
+            demo_balance - today_closed_profit
+        )
+
+        try:
+            demo_snapshot = supabase.table(
+                "demo_daily_snapshots"
+            ).select("*").eq(
+                "user_id", user.id
+            ).eq(
+                "snapshot_date", demo_check_date.isoformat()
+            ).limit(1).execute()
+
+            if not demo_snapshot.data:
+                supabase.table(
+                    "demo_daily_snapshots"
+                ).insert({
+                    "user_id": user.id,
+                    "snapshot_date": demo_check_date.isoformat(),
+                    "starting_equity": demo_starting_equity,
+                    "ending_equity": demo_balance,
+                    "daily_pnl": today_closed_profit
+                }).execute()
+
+        except Exception as e:
+            st.error(
+                f"Could not save demo daily starting equity: {e}"
+            )
+
         open_trade_count = supabase.table("demo_trades").select(
             "id", count="exact"
         ).eq(
