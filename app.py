@@ -1470,6 +1470,25 @@ else:
                         closed_loss_total + open_trade_profit_loss
                     )
 
+                    
+                    # Calculate the 5% daily loss limit
+                    daily_risk_snapshot = supabase.table(
+                        "demo_daily_snapshots"
+                    ).select("starting_equity").eq(
+                        "user_id", user.id
+                    ).eq(
+                        "snapshot_date", check_date.isoformat()
+                    ).limit(1).execute()
+
+                    daily_starting_equity = 0.0
+
+                    if daily_risk_snapshot.data:
+                        daily_starting_equity = float(
+                            daily_risk_snapshot.data[0]["starting_equity"] or 0
+                        )
+
+                    daily_loss_limit = daily_starting_equity * 0.05
+
                     # Check whether trading is already locked today
                     daily_lock_check = supabase.table(
                         "daily_trading_locks"
@@ -1480,23 +1499,29 @@ else:
                     ).execute()
 
                     daily_trading_locked = bool(
-                    daily_lock_check.data
+                        daily_lock_check.data
                     )
-                    if daily_trading_locked:
-                        st.error(
-                            "DAILY TRADING SHUTDOWN ACTIVE: "
-                            "Your $10 daily loss limit has been reached. "
-                            "Automatic demo trading is locked until tomorrow."
-                    )
-                    
-                    # Lock trading when daily loss reaches $10
-                    if daily_loss_total <= -10 and not daily_trading_locked:
+
+                    if (
+                        open_loss_data_available
+                        and daily_starting_equity > 0
+                        and daily_loss_total <= -daily_loss_limit
+                        and not daily_trading_locked
+                    ):
                         supabase.table("daily_trading_locks").insert({
                             "user_id": user.id,
                             "lock_date": check_date.isoformat()
                         }).execute()
 
                         daily_trading_locked = True
+
+                    if daily_trading_locked:
+                        st.error(
+                            "DAILY TRADING SHUTDOWN ACTIVE: "
+                            "Your 5% daily loss limit has been reached. "
+                            "New demo trades are locked until tomorrow."
+                        )
+
 
                     # Keep trying to close trades while locked
                     if daily_trading_locked:
