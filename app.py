@@ -1216,7 +1216,13 @@ else:
                         ).execute()
 
                         
-                        if existing.data:
+                        if len(manual_open_count.data or []) >= 3:
+                            st.error(
+                                "Maximum of 3 open demo trades reached. "
+                                "Close an existing trade before opening another."
+                            )
+
+                        elif existing.data:
                             st.warning(
                                 "You already have an open trade for this pair."
                             )
