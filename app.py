@@ -1214,7 +1214,13 @@ else:
                         ).eq(
                             "status", "OPEN"
                         ).execute()
-
+                        manual_open_count = supabase.table(
+                            "demo_trades"
+                        ).select("id").eq(
+                            "user_id", user.id
+                        ).eq(
+                            "status", "OPEN"
+                        ).execute()
                         
                         if len(manual_open_count.data or []) >= 3:
                             st.error(
