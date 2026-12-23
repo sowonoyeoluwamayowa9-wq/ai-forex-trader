@@ -289,7 +289,32 @@ else:
 
         st.success("Welcome, " + user.email)
         st.subheader("Your Trading Dashboard")
+        # Restore today's Exness starting equity from Supabase
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
 
+        exness_today = datetime.now(
+            ZoneInfo("Africa/Lagos")
+        ).date()
+
+        saved_exness_snapshot = supabase.table(
+            "exness_daily_snapshots"
+        ).select("starting_equity, daily_pnl").eq(
+            "user_id", user.id
+        ).eq(
+            "snapshot_date", exness_today.isoformat()
+        ).limit(1).execute()
+
+        if saved_exness_snapshot.data:
+            saved_exness_data = saved_exness_snapshot.data[0]
+
+            st.session_state.exness_daily_starting_equity = float(
+                saved_exness_data.get("starting_equity") or 0
+            )
+
+            st.session_state.exness_daily_pnl = float(
+                saved_exness_data.get("daily_pnl") or 0
+            )
         if "exness_balance" not in st.session_state:
             st.session_state.exness_balance = None
 
