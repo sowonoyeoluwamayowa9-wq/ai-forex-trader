@@ -411,21 +411,6 @@ else:
                 "Today's Profit/Loss",
                 f"${st.session_state.exness_daily_pnl:,.2f}"
             )
-        if st.session_state.exness_balance is not None:
-            st.metric(
-                "Starting Equity",
-                f"${st.session_state.get('exness_daily_starting_equity', 0):,.2f}"
-            )
-
-            st.metric(
-                "Current Equity",
-                f"${float(st.session_state.exness_equity):,.2f}"
-            )
-
-            st.metric(
-                "Today's Profit/Loss",
-                f"${st.session_state.exness_daily_pnl:,.2f}"
-            )
 
             if st.session_state.exness_daily_pnl >= 50:
                 st.success("Daily profit target reached: +$50!")
