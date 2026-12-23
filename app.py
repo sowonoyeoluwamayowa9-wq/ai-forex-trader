@@ -524,20 +524,26 @@ else:
                 -st.session_state.exness_daily_pnl
                 / starting_equity
             ) * 100
-        else:
-            daily_drawdown = 0.0
 
-        st.metric(
-            "Daily Drawdown",
-            f"{daily_drawdown:.2f}%"
-        )
-        if daily_drawdown >= 5:
-            st.warning(
-                "RISK WARNING: Daily drawdown has reached 5% or more."
+            st.metric(
+                "Daily Drawdown",
+                f"{daily_drawdown:.2f}%"
             )
+
+            if daily_drawdown >= 5:
+                st.warning(
+                    "RISK WARNING: Daily drawdown has reached 5% or more."
+                )
+            else:
+                st.success(
+                    "Daily drawdown is currently below 5%."
+                )
+
         else:
-            st.success(
-                "Daily drawdown is currently below 5%."
+            st.metric("Daily Drawdown", "Unavailable")
+            st.warning(
+                "Cannot calculate daily drawdown because "
+                "starting equity is unavailable."
             )
         st.subheader("Exness Open Positions")
 
