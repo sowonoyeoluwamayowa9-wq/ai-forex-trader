@@ -1174,25 +1174,81 @@ else:
                             "status", "OPEN"
                         ).execute()
 
+                        
                         if existing.data:
                             st.warning(
                                 "You already have an open trade for this pair."
                             )
 
                         else:
-                            supabase.table("demo_trades").insert({
-                                "user_id": user.id,
-                                "currency_pair": demo_pair,
-                                "direction": demo_direction,
-                                "entry_price": demo_entry,
-                                "trade_units": demo_units,
-                                "stop_loss": demo_entry * 0.995 if demo_direction == "BUY" else demo_entry * 1.005,
-                                "take_profit": demo_entry * 1.010 if demo_direction == "BUY" else demo_entry * 0.990,
-                                "status": "OPEN"
-                            }).execute()
+                            # Calculate current demo balance
+                            manual_total_profit = sum(
+                                float(item.get("profit_loss") or 0)
+                                for item in (manual_closed_result.data or [])
+                            )
 
-                            st.success("Demo trade opened successfully!")
-                            st.rerun()
+                            manual_demo_balance = (
+                                1000.0 + manual_total_profit
+                            )
+
+                            # Maximum risk: 1% of demo balance
+                            manual_max_risk = (
+                                manual_demo_balance * 0.01
+                            )
+
+                            # Calculate stop-loss price
+                            manual_stop_loss = (
+                                demo_entry * 0.995
+                                if demo_direction == "BUY"
+                                else demo_entry * 1.005
+                            )
+
+                            # Calculate possible loss at stop-loss
+                            manual_possible_loss = abs(
+                                calculate_profit_loss_usd(
+                                    demo_pair,
+                                    demo_direction,
+                                    demo_entry,
+                                    manual_stop_loss,
+                                    demo_units
+                                )
+                            )
+
+                            if manual_demo_balance <= 0:
+                                st.error(
+                                    "Demo balance is zero or negative. "
+                                    "Manual demo trades are disabled."
+                                )
+
+                            elif manual_possible_loss > manual_max_risk:
+                                st.error(
+                                    f"Trade rejected. Potential loss "
+                                    f"(${manual_possible_loss:.2f}) exceeds "
+                                    f"your 1% risk limit "
+                                    f"(${manual_max_risk:.2f})."
+                                )
+
+                            else:
+                                supabase.table("demo_trades").insert({
+                                    "user_id": user.id,
+                                    "currency_pair": demo_pair,
+                                    "direction": demo_direction,
+                                    "entry_price": demo_entry,
+                                    "trade_units": demo_units,
+                                    "stop_loss": manual_stop_loss,
+                                    "take_profit": (
+                                        demo_entry * 1.010
+                                        if demo_direction == "BUY"
+                                        else demo_entry * 0.990
+                                    ),
+                                    "status": "OPEN"
+                                }).execute()
+
+                                st.success(
+                                    "Demo trade opened successfully!"
+                                )
+                                st.rerun()
+
 
             except Exception as e:
                 st.error(f"Could not open demo trade: {e}")
