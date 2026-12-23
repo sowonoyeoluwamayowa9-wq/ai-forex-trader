@@ -558,9 +558,13 @@ else:
             st.info("There are currently no open Exness positions.")
         max_demo_positions = 3
 
-        open_demo_positions = st.session_state.get(
-            "open_trades", []
-        )
+        open_demo_positions = supabase.table(
+            "demo_trades"
+        ).select("id").eq(
+            "user_id", user.id
+        ).eq(
+            "status", "OPEN"
+        ).execute().data or []
 
         st.metric(
             "Maximum Demo Positions",
