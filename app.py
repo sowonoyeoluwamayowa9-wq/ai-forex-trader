@@ -1506,7 +1506,7 @@ else:
             format="%.5f"
         )
 
-                position_max_risk = demo_balance * 0.01
+        position_max_risk = demo_balance * 0.01
 
         position_risk_input = st.number_input(
             "Amount to Risk ($)",
