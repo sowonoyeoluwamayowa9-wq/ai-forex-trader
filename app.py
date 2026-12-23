@@ -1308,13 +1308,14 @@ else:
 
                 
 
+        
         # Show all open trades
         # Automatic Stop-Loss and Take-Profit Monitoring
         for trade in (open_trades.data or []):
 
             try:
                 prices, error = get_historical_prices(
-                trade["currency_pair"]
+                    trade["currency_pair"]
                 )
 
                 if not prices:
@@ -1327,40 +1328,40 @@ else:
                 take_profit = float(trade["take_profit"])
 
                 if trade["direction"] == "BUY":
-                   hit_stop = current_price <= stop_loss
-                   hit_target = current_price >= take_profit
+                    hit_stop = current_price <= stop_loss
+                    hit_target = current_price >= take_profit
                 else:
-                   hit_stop = current_price >= stop_loss
-                   hit_target = current_price <= take_profit
+                    hit_stop = current_price >= stop_loss
+                    hit_target = current_price <= take_profit
 
                 profit_loss = calculate_profit_loss_usd(
-                   trade["currency_pair"],
-                   trade["direction"],
-                   entry,
-                   current_price,
-                   units
-               )
+                    trade["currency_pair"],
+                    trade["direction"],
+                    entry,
+                    current_price,
+                    units
+                )
 
                 if hit_stop or hit_target:
 
-                   supabase.table("demo_trades").update({
-                       "exit_price": current_price,
-                       "profit_loss": profit_loss,
-                       "status": "CLOSED",
-                       "closed_at": get_lagos_now().isoformat()
-                   }).eq(
-                       "id", trade["id"]
-                   ).eq(
-                       "user_id", user.id
-                   ).eq(
-                       "status", "OPEN"
-                   ).execute()
+                    supabase.table("demo_trades").update({
+                        "exit_price": current_price,
+                        "profit_loss": profit_loss,
+                        "status": "CLOSED",
+                        "closed_at": get_lagos_now().isoformat()
+                    }).eq(
+                        "id", trade["id"]
+                    ).eq(
+                        "user_id", user.id
+                    ).eq(
+                        "status", "OPEN"
+                    ).execute()
 
-                if hit_stop:
+                    if hit_stop:
                         st.warning(
                             f"Stop-Loss triggered for {trade['currency_pair']}."
                         )
-                else:
+                    elif hit_target:
                         st.success(
                             f"Take-Profit reached for {trade['currency_pair']}."
                         )
@@ -1369,6 +1370,7 @@ else:
                 st.error(
                     f"Automatic trade monitoring error: {e}"
                 )
+
         st.subheader("Your Open Demo Trades")
 
         if open_trades.data:
