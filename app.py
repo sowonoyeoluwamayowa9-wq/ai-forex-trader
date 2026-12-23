@@ -1018,14 +1018,103 @@ else:
         )
 
         
+        
         if st.button("Open Demo Trade", key="open_multi_demo"):
 
             try:
-                # Check today's trading shutdown
-                manual_check_date = datetime.now(
-                    ZoneInfo("Africa/Lagos")
-                ).date()
+                manual_check_date = get_lagos_date()
 
+                # Check today's starting demo equity
+                manual_snapshot = supabase.table(
+                    "demo_daily_snapshots"
+                ).select("starting_equity").eq(
+                    "user_id", user.id
+                ).eq(
+                    "snapshot_date", manual_check_date.isoformat()
+                ).limit(1).execute()
+
+                manual_starting_equity = 0.0
+
+                if manual_snapshot.data:
+                    manual_starting_equity = float(
+                        manual_snapshot.data[0]["starting_equity"] or 0
+                    )
+
+                manual_daily_loss_limit = (
+                    manual_starting_equity * 0.05
+                )
+
+                # Check today's closed demo trades
+                manual_closed_result = supabase.table(
+                    "demo_trades"
+                ).select("profit_loss, closed_at").eq(
+                    "user_id", user.id
+                ).eq(
+                    "status", "CLOSED"
+                ).execute()
+
+                manual_closed_loss = 0.0
+
+                for trade in (manual_closed_result.data or []):
+                    closed_at = trade.get("closed_at")
+
+                    if not closed_at:
+                        continue
+
+                    closed_dt = datetime.fromisoformat(
+                        closed_at.replace("Z", "+00:00")
+                    )
+
+                    if closed_dt.tzinfo is None:
+                        closed_dt = closed_dt.replace(
+                            tzinfo=ZoneInfo("Africa/Lagos")
+                        )
+
+                    closed_dt = closed_dt.astimezone(
+                        ZoneInfo("Africa/Lagos")
+                    )
+
+                    if closed_dt.date() == manual_check_date:
+                        manual_closed_loss += float(
+                            trade.get("profit_loss") or 0
+                        )
+
+                # Calculate floating P/L on open trades
+                manual_open_pl = 0.0
+                manual_prices_available = True
+
+                manual_open_result = supabase.table(
+                    "demo_trades"
+                ).select(
+                    "currency_pair, direction, entry_price, trade_units"
+                ).eq(
+                    "user_id", user.id
+                ).eq(
+                    "status", "OPEN"
+                ).execute()
+
+                for trade in (manual_open_result.data or []):
+                    live_prices, live_error = get_historical_prices(
+                        trade["currency_pair"]
+                    )
+
+                    if live_error or not live_prices:
+                        manual_prices_available = False
+                        break
+
+                    manual_open_pl += calculate_profit_loss_usd(
+                        trade["currency_pair"],
+                        trade["direction"],
+                        float(trade["entry_price"]),
+                        float(live_prices[-1]),
+                        float(trade["trade_units"])
+                    )
+
+                manual_daily_loss = (
+                    manual_closed_loss + manual_open_pl
+                )
+
+                # Check existing shutdown
                 manual_lock_check = supabase.table(
                     "daily_trading_locks"
                 ).select("user_id").eq(
@@ -1034,41 +1123,80 @@ else:
                     "lock_date", manual_check_date.isoformat()
                 ).execute()
 
-                if manual_lock_check.data:
+                manual_locked = bool(manual_lock_check.data)
+
+                if not manual_prices_available:
                     st.error(
-                        "Daily trading shutdown is active. "
-                        "Manual demo trades are disabled until tomorrow."
+                        "Cannot verify open-trade losses because market "
+                        "data is unavailable. Manual demo entries are paused."
+                    )
+
+                elif manual_starting_equity <= 0:
+                    st.error(
+                        "Daily starting demo equity is unavailable. "
+                        "Manual demo entries are paused."
                     )
 
                 else:
-                    existing = supabase.table("demo_trades") \
-                        .select("id") \
-                        .eq("user_id", user.id) \
-                        .eq("currency_pair", demo_pair) \
-                        .eq("status", "OPEN") \
-                        .execute()
-
-                    if existing.data:
-                        st.warning(
-                            "You already have an open trade for this pair."
-                        )
-                    else:
-                        supabase.table("demo_trades").insert({
+                    if (
+                        manual_daily_loss <= -manual_daily_loss_limit
+                        and not manual_locked
+                    ):
+                        supabase.table(
+                            "daily_trading_locks"
+                        ).insert({
                             "user_id": user.id,
-                            "currency_pair": demo_pair,
-                            "direction": demo_direction,
-                            "entry_price": demo_entry,
-                            "trade_units": demo_units,
-                            "stop_loss": demo_entry * 0.995 if demo_direction == "BUY" else demo_entry * 1.005,
-                            "take_profit": demo_entry * 1.010 if demo_direction == "BUY" else demo_entry * 0.990,
-                            "status": "OPEN"
+                            "lock_date": manual_check_date.isoformat()
                         }).execute()
 
-                        st.success("Demo trade opened successfully!")
-                        st.rerun()
+                        manual_locked = True
+
+                    if manual_locked:
+                        st.error(
+                            "DAILY TRADING SHUTDOWN ACTIVE. "
+                            "Manual demo trades are disabled until tomorrow."
+                        )
+
+                    elif manual_daily_loss <= -manual_daily_loss_limit:
+                        st.error(
+                            "The 5% daily loss limit has been reached. "
+                            "Manual demo entries are disabled."
+                        )
+
+                    else:
+                        existing = supabase.table(
+                            "demo_trades"
+                        ).select("id").eq(
+                            "user_id", user.id
+                        ).eq(
+                            "currency_pair", demo_pair
+                        ).eq(
+                            "status", "OPEN"
+                        ).execute()
+
+                        if existing.data:
+                            st.warning(
+                                "You already have an open trade for this pair."
+                            )
+
+                        else:
+                            supabase.table("demo_trades").insert({
+                                "user_id": user.id,
+                                "currency_pair": demo_pair,
+                                "direction": demo_direction,
+                                "entry_price": demo_entry,
+                                "trade_units": demo_units,
+                                "stop_loss": demo_entry * 0.995 if demo_direction == "BUY" else demo_entry * 1.005,
+                                "take_profit": demo_entry * 1.010 if demo_direction == "BUY" else demo_entry * 0.990,
+                                "status": "OPEN"
+                            }).execute()
+
+                            st.success("Demo trade opened successfully!")
+                            st.rerun()
 
             except Exception as e:
                 st.error(f"Could not open demo trade: {e}")
+
                 
 
         # Show all open trades
