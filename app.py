@@ -381,14 +381,32 @@ else:
             "Today's Exness Profit/Loss",
             f"${st.session_state.exness_daily_pnl:,.2f}"
               )  
-        if st.session_state.exness_daily_pnl <= -10:
-            st.error(
-                "WARNING: Your daily Exness loss has reached $10. "
-                "Please stop demo trading and review your positions."
+        exness_starting_equity = float(
+            st.session_state.get(
+                "exness_daily_starting_equity", 0
+            ) or 0
+        )
+
+        exness_daily_loss_limit = (
+            exness_starting_equity * 0.05
+        )
+
+        if exness_starting_equity <= 0:
+            st.warning(
+                "Exness daily loss limit unavailable. "
+                "Starting equity has not been verified."
             )
+
+        elif st.session_state.exness_daily_pnl <= -exness_daily_loss_limit:
+            st.error(
+                f"WARNING: Your 5% daily Exness loss limit "
+                f"(${exness_daily_loss_limit:,.2f}) has been reached."
+            )
+
         else:
             st.success(
-                "Your Exness daily loss is currently within the $10 limit."
+                f"Your Exness daily loss is within the "
+                f"5% limit (${exness_daily_loss_limit:,.2f})."
             )
         if st.session_state.exness_daily_pnl >= 50:
             st.success(
