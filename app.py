@@ -1597,11 +1597,11 @@ else:
         st.subheader("Automatic Demo Analysis")
 
     
-        auto_trading_choice = st.radio(
-            "Automatic Demo Trading",
-            ["OFF", "ON"],
-            index=0,
-            key="auto_trading_choice"
+        auto_trading_enabled = False
+
+        st.warning(
+            "Automatic Demo Trading is OFF. "
+            "Automatic entries are disabled during testing."
         )
 
         auto_trading_enabled = auto_trading_choice == "ON"
