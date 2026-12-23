@@ -1580,9 +1580,14 @@ else:
                             "Cannot verify losses on open trades. "
                             "Automatic demo entries are paused until market data is available."
                         )
-                    elif daily_loss_total <= -10:
+                    elif daily_starting_equity <= 0:
                         st.error(
-                            "Daily loss limit reached. "
+                            "Daily starting demo equity is unavailable. "
+                            "Automatic demo entries are paused."
+                        )
+                    elif daily_loss_total <= -daily_loss_limit:
+                        st.error(
+                            f"Daily loss limit reached (5% = ${daily_loss_limit:,.2f}). "
                             "Automatic demo entries are paused."
                         )
                     # Calculate current demo balance for risk sizing
