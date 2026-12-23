@@ -301,26 +301,28 @@ else:
         if "exness_floating_pnl" not in st.session_state:
             st.session_state.exness_floating_pnl = 0.0
 
-# Restore the latest saved Exness account information
-try:
-    saved_exness = supabase.table(
-        "exness_account_snapshots"
-    ).select("*").eq(
-        "user_id", user.id
-    ).limit(1).execute()
+        # Restore the latest saved Exness account information
+        try:
+            saved_exness = supabase.table(
+                "exness_account_snapshots"
+            ).select("*").eq(
+                "user_id", user.id
+            ).limit(1).execute()
 
-    if saved_exness.data:
-        saved = saved_exness.data[0]
+            if saved_exness.data:
+                saved = saved_exness.data[0]
 
-        st.session_state.exness_balance = saved.get("balance")
-        st.session_state.exness_equity = saved.get("equity")
-        st.session_state.exness_margin = saved.get("used_margin")
-        st.session_state.exness_floating_pnl = (
-            saved.get("floating_pnl") or 0.0
-        )
+                st.session_state.exness_balance = saved.get("balance")
+                st.session_state.exness_equity = saved.get("equity")
+                st.session_state.exness_margin = saved.get("used_margin")
+                st.session_state.exness_floating_pnl = (
+                    saved.get("floating_pnl") or 0.0
+                )
 
-except Exception as e:
-    st.warning(f"Could not restore Exness account information: {e}")
+        except Exception as e:
+            st.warning(
+                f"Could not restore Exness account information: {e}"
+            )
         st.subheader("Exness Demo Account")
 
         if st.session_state.exness_balance is not None:
