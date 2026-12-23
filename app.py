@@ -2261,9 +2261,7 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
             snapshot_data = exness_get_request(
                 access_point.rstrip("/"),
                 f"/v1/trading/accounts/{account_id}/snapshot"
-            )
-            st.write("Exness Snapshot Response:")
-            st.json(snapshot_data)
+            )    
             if "exness_balance" not in st.session_state:
                 st.session_state.exness_balance = None
 
