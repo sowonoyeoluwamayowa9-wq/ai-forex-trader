@@ -1506,10 +1506,27 @@ else:
             format="%.5f"
         )
 
-        position_risk = st.number_input(
+                position_max_risk = demo_balance * 0.01
+
+        position_risk_input = st.number_input(
             "Amount to Risk ($)",
-            min_value=1.0,
+            min_value=0.01,
             value=10.0
+        )
+
+        position_risk = min(
+            position_risk_input,
+            position_max_risk
+        )
+
+        if position_risk_input > position_max_risk:
+            st.warning(
+                f"Risk reduced to your 1% maximum: "
+                f"${position_max_risk:.2f}"
+            )
+
+        st.info(
+            f"Maximum permitted risk: ${position_max_risk:.2f}"
         )
 
         stop_distance = abs(position_entry - position_stop)
