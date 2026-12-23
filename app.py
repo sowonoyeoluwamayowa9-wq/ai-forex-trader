@@ -432,8 +432,11 @@ else:
 
             if st.session_state.exness_daily_pnl >= 50:
                 st.success("Daily profit target reached: +$50!")
-            elif st.session_state.exness_daily_pnl <= -10:
-                st.error("Daily loss limit reached: -$10!")
+            elif st.session_state.exness_daily_pnl <= -exness_daily_loss_limit:
+                st.error(
+                    f"Daily loss limit reached: "
+                    f"-${exness_daily_loss_limit:,.2f} (5%)."
+            )
             else:
                 st.info("Daily performance is within your limits.")
         st.subheader("Exness Weekly Performance Report")
