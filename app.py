@@ -1595,21 +1595,6 @@ else:
             st.warning("Entry price and stop-loss must be different.")
         
         st.subheader("Automatic Demo Analysis")
-
-    
-        auto_trading_enabled = False
-
-        st.warning(
-            "Automatic Demo Trading is OFF. "
-            "Automatic entries are disabled during testing."
-        )
-
-        auto_trading_enabled = auto_trading_choice == "ON"
-
-        if auto_trading_enabled:
-            st.success("Automatic Demo Trading is ON")
-        else:
-            st.warning("Automatic Demo Trading is OFF")
             
         
         if st.button("Analyse All Markets"):
