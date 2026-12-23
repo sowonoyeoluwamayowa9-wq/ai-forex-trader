@@ -2141,9 +2141,19 @@ else:
             st.metric("BUY Win Rate", f"{buy_win_rate:.1f}%")
             st.metric("SELL Win Rate", f"{sell_win_rate:.1f}%")
             if demo_history.data:
+                display_trades = [
+                    {
+                        key: value
+                        for key, value in trade.items()
+                        if key not in ["id", "user_id"]
+                    }
+                    for trade in demo_history.data
+                ]
+
                 st.dataframe(
-                    demo_history.data,
-                    use_container_width=True
+                    display_trades,
+                    use_container_width=True,
+                    hide_index=True
                 )
             else:
                 st.info("No demo trades recorded yet.")
