@@ -2353,6 +2353,10 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
                 access_point.rstrip("/"),
                 f"/v1/configuration/accounts/{account_id}/account"
             )
+            if account_data.get("is_demo") is not True:
+                raise ValueError(
+                    "SAFETY STOP: This is not a confirmed demo account. Trading is blocked."
+            )
             instruments_data = exness_get_request(
                 access_point.rstrip("/"),
                 f"/v1/configuration/accounts/{account_id}/instruments?tradable_only=true"
