@@ -277,6 +277,9 @@ if st.session_state.user is None:
 
 else:
 
+    if st.button("🔄 Refresh Dashboard"):
+        st.rerun()
+
     try:
         user = supabase.auth.get_user().user
 
