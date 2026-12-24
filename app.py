@@ -2289,7 +2289,38 @@ def exness_get_request(host, path):
         )
 
     return response.json()
-    
+def exness_post_request(host, path, payload, idempotency_key):
+    body = json.dumps(
+        payload,
+        separators=(",", ":")
+    )
+
+    headers = exness_signed_headers(
+        path,
+        method="POST",
+        body=body,
+        idempotency_key=idempotency_key
+    )
+
+    headers["Content-Type"] = "application/json"
+    headers["Accept"] = "application/json"
+    headers["User-Agent"] = "AI-Forex-Trader/1.0"
+
+    response = requests.post(
+        host + path,
+        data=body.encode("utf-8"),
+        headers=headers,
+        timeout=15,
+        allow_redirects=False
+    )
+
+    if response.status_code != 202:
+        raise ValueError(
+            f"Exness POST returned HTTP "
+            f"{response.status_code}: {response.text}"
+        )
+
+    return response.json()
 
 if st.session_state.user is not None and st.button("Test Exness Read-Only Connection"):
 
