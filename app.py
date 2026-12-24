@@ -2326,6 +2326,10 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
                 access_point.rstrip("/"),
                 f"/v1/configuration/accounts/{account_id}/instruments?tradable_only=true"
             )
+            usdjpy_conditions = exness_get_request(
+                access_point.rstrip("/"),
+                f"/v1/configuration/accounts/{account_id}/instruments/USDJPY/conditions"
+            )
             gbpusd_conditions = exness_get_request(
                 access_point.rstrip("/"),
                 f"/v1/configuration/accounts/{account_id}/instruments/GBPUSD/conditions"
@@ -2450,6 +2454,8 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
             st.json(eurusd_conditions)
             st.write("GBP/USD Trading Conditions:")
             st.json(gbpusd_conditions)
+            st.write("USD/JPY Trading Conditions:")
+            st.json(usdjpy_conditions)
             # st.rerun()
 
     except Exception as e:
