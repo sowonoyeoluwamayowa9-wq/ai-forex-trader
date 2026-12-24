@@ -2329,7 +2329,7 @@ def exness_post_request(host, path, payload, idempotency_key):
         )
 
     return response.json()
-    def exness_check_order_safety(
+def exness_check_order_safety(
     account_data,
     snapshot_data,
     volume,
