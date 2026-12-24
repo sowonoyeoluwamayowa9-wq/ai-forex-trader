@@ -2322,6 +2322,10 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
                 access_point.rstrip("/"),
                 f"/v1/configuration/accounts/{account_id}/account"
             )
+            instruments_data = exness_get_request(
+                access_point.rstrip("/"),
+                f"/v1/configuration/accounts/{account_id}/instruments?tradable_only=true"
+            )
             snapshot_data = exness_get_request(
                 access_point.rstrip("/"),
                 f"/v1/trading/accounts/{account_id}/snapshot"
@@ -2432,6 +2436,8 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
             
             st.write("Exness Account Snapshot:")
             st.json(snapshot_data)
+            st.write("Available Exness Instruments:")
+            st.json(instruments_data)
             
             # st.rerun()
 
