@@ -2331,6 +2331,97 @@ def exness_post_request(host, path, payload, idempotency_key):
 
     return response.json()
 
+def exness_check_order_safety(
+    account_data,
+    snapshot_data,
+    instrument_conditions,
+    volume,
+    stop_loss_price,
+    entry_price,
+    side
+):
+    # Demo account only
+    if account_data.get("is_demo") is not True:
+        raise ValueError("Trading blocked: Demo account required.")
+
+    # Automatic trading must be ON
+    if not st.session_state.get("exness_auto_trading", False):
+        raise ValueError("Trading blocked: Automatic trading is OFF.")
+
+    # Check account trading status
+    settings = account_data.get("settings", {})
+
+    if settings.get("trade_mode") != "enabled":
+        raise ValueError("Trading blocked: Account trading is disabled.")
+
+    # Verify open positions
+    snapshot = snapshot_data.get("snapshot", snapshot_data)
+    positions = snapshot.get("positions")
+
+    if not isinstance(positions, list):
+        raise ValueError("Cannot verify open positions.")
+
+    if len(positions) >= 3:
+        raise ValueError("Maximum 3 open positions reached.")
+
+    # Verify equity and daily loss
+    account_state = snapshot.get("account_state", {})
+    current_equity = Decimal(str(account_state.get("equity", 0)))
+
+    starting_equity = Decimal(str(
+        st.session_state.get("exness_daily_starting_equity", 0)
+    ))
+
+    if starting_equity <= 0 or current_equity <= 0:
+        raise ValueError("Cannot verify account equity.")
+
+    daily_loss = starting_equity - current_equity
+
+    if daily_loss >= starting_equity * Decimal("0.05"):
+        raise ValueError("5% daily loss limit reached.")
+
+    # Validate actual instrument volume limits
+    minimum = Decimal(str(instrument_conditions.get("volume_min") or 0))
+    maximum = Decimal(str(instrument_conditions.get("volume_max") or 0))
+    step = Decimal(str(instrument_conditions.get("volume_step") or 0))
+    requested_volume = Decimal(str(volume))
+
+    if minimum <= 0 or maximum <= 0 or step <= 0:
+        raise ValueError("Instrument volume conditions unavailable.")
+
+    if requested_volume < minimum or requested_volume > maximum:
+        raise ValueError("Volume outside permitted instrument limits.")
+
+    if (requested_volume - minimum) % step != 0:
+        raise ValueError("Invalid instrument volume increment.")
+
+    # Validate stop-loss and entry price
+    stop = Decimal(str(stop_loss_price))
+    entry = Decimal(str(entry_price))
+
+    if stop <= 0 or entry <= 0:
+        raise ValueError("Invalid entry or stop-loss price.")
+
+    if side == "buy" and stop >= entry:
+        raise ValueError("BUY stop-loss must be below entry price.")
+
+    if side == "sell" and stop <= entry:
+        raise ValueError("SELL stop-loss must be above entry price.")
+
+    if side not in ["buy", "sell"]:
+        raise ValueError("Invalid trade direction.")
+
+    # Validate price precision
+    digits = int(instrument_conditions.get("point_digits", 0))
+
+    if max(0, -stop.as_tuple().exponent) > digits:
+        raise ValueError("Stop-loss price precision is invalid.")
+
+    if max(0, -entry.as_tuple().exponent) > digits:
+        raise ValueError("Entry price precision is invalid.")
+
+    return True
+
 if st.session_state.user is not None and st.button("Test Exness Read-Only Connection"):
 
     try:
