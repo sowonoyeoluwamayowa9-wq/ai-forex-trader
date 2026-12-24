@@ -2329,6 +2329,61 @@ def exness_post_request(host, path, payload, idempotency_key):
         )
 
     return response.json()
+    def exness_check_order_safety(
+    account_data,
+    snapshot_data,
+    volume,
+    stop_loss_price
+):
+    # 1. Demo account only
+    if account_data.get("is_demo") is not True:
+        raise ValueError("Trading blocked: Demo account required.")
+
+    # 2. Automatic trading must be ON
+    if not st.session_state.get("exness_auto_trading", False):
+        raise ValueError("Trading blocked: Automatic trading is OFF.")
+
+    # 3. Read latest account snapshot
+    snapshot = snapshot_data.get("snapshot", snapshot_data)
+    positions = snapshot.get("positions")
+
+    if not isinstance(positions, list):
+        raise ValueError("Trading blocked: Cannot verify open positions.")
+
+    # 4. Maximum three open positions
+    if len(positions) >= 3:
+        raise ValueError("Trading blocked: Maximum 3 open positions reached.")
+
+    # 5. Check daily loss using current equity
+    account_state = snapshot.get("account_state", {})
+    current_equity = float(account_state.get("equity", 0))
+
+    starting_equity = float(
+        st.session_state.get("exness_daily_starting_equity", 0) or 0
+    )
+
+    if starting_equity <= 0 or current_equity <= 0:
+        raise ValueError("Trading blocked: Equity could not be verified.")
+
+    daily_loss = starting_equity - current_equity
+
+    if daily_loss >= starting_equity * 0.05:
+        raise ValueError("Trading blocked: 5% daily loss limit reached.")
+
+    # 6. Check trade volume
+    volume = float(volume)
+
+    if volume < 0.01:
+        raise ValueError("Trading blocked: Minimum volume is 0.01 lots.")
+
+    if round(volume * 100) != volume * 100:
+        raise ValueError("Trading blocked: Invalid volume increment.")
+
+    # 7. Stop-loss is compulsory
+    if stop_loss_price is None or float(stop_loss_price) <= 0:
+        raise ValueError("Trading blocked: A valid stop-loss is required.")
+
+    return True
 
 if st.session_state.user is not None and st.button("Test Exness Read-Only Connection"):
 
