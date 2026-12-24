@@ -2489,6 +2489,7 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
                 access_point.rstrip("/"),
                 f"/v1/configuration/accounts/{account_id}/instruments/EURUSD/conditions"
             )
+            st.write("EURUSD conditions:", eurusd_conditions)
             snapshot_data = exness_get_request(
                 access_point.rstrip("/"),
                 f"/v1/trading/accounts/{account_id}/snapshot"
