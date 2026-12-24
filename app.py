@@ -2417,6 +2417,13 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
             snapshot = snapshot_data.get(
                 "snapshot", snapshot_data
             )
+            exness_positions = snapshot.get("positions", [])
+
+            st.session_state.exness_positions = exness_positions
+
+            st.session_state.exness_open_position_count = len(
+                exness_positions
+            )
 
             account_state = snapshot.get(
                 "account_state", {}
