@@ -2298,6 +2298,30 @@ def exness_get_request(host, path):
         )
 
     return response.json()
+def exness_prepare_order(
+    instrument,
+    side,
+    volume,
+    stop_loss_price,
+    take_profit_price
+):
+    payload = {
+        "instrument": str(instrument).upper(),
+        "side": str(side).lower(),
+        "volume": format(Decimal(str(volume)), "f"),
+        "stop_loss_price": format(
+            Decimal(str(stop_loss_price)), "f"
+        ),
+        "take_profit_price": format(
+            Decimal(str(take_profit_price)), "f"
+        ),
+        "comment": "AI Forex Trader - Demo"
+    }
+
+    if payload["side"] not in ["buy", "sell"]:
+        raise ValueError("Invalid order direction.")
+
+    return payload
 def exness_post_request(host, path, payload, idempotency_key):
     body = json.dumps(
         payload,
