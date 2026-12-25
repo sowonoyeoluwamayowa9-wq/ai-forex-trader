@@ -2372,8 +2372,13 @@ def exness_check_order_safety(
 ):
 
     # Automatic trading must be ON
-    if not st.session_state.get("exness_auto_trading", False):
-        raise ValueError("Trading blocked: Automatic trading is OFF.")
+    if (
+        not st.session_state.get("exness_auto_trading", False)
+        and safety_test_mode is not True
+    ):
+        raise ValueError(
+            "Trading blocked: Automatic trading is OFF."
+    )
 
     # Check account trading status
     settings = account_data.get("settings", {})
