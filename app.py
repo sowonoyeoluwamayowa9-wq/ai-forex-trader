@@ -2772,7 +2772,7 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
                 exness_check_order_safety(
                     account_data,
                     snapshot_data,
-                    eurusd_conditions,
+                    gbpusd_conditions,
                     "0.01",
                     "1.09000",
                     "1.10000",
