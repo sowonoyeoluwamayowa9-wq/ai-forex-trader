@@ -19,6 +19,12 @@ def decrypt_exness_credential(value):
     key = st.secrets["CREDENTIAL_ENCRYPTION_KEY"]
     cipher = Fernet(key.encode())
     return cipher.decrypt(value.encode()).decode()
+def test_credential_encryption():
+    test_value = "TEST_ONLY_NOT_A_REAL_KEY"
+    encrypted = encrypt_exness_credential(test_value)
+    decrypted = decrypt_exness_credential(encrypted)
+
+    return decrypted == test_value
 def get_forex_rate(base, quote):
     try:
         url = f"https://api.frankfurter.dev/v2/rate/{base.lower()}/{quote.lower()}"
