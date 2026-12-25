@@ -19,9 +19,16 @@ def decrypt_exness_credential(value):
     key = st.secrets["CREDENTIAL_ENCRYPTION_KEY"]
     cipher = Fernet(key.encode())
     return cipher.decrypt(value.encode()).decode()
-def save_exness_credentials(user_id, account_id, api_key, private_key):
-    if not all([user_id, account_id, api_key, private_key]):
+def save_exness_credentials(account_id, api_key, private_key):
+    if not all([account_id, api_key, private_key]):
         raise ValueError("All credential fields are required.")
+
+    current_user = supabase.auth.get_user().user
+
+    if not current_user:
+        raise ValueError("You must be logged in.")
+
+    user_id = current_user.id
 
     encrypted_api_key = encrypt_exness_credential(api_key)
     encrypted_private_key = encrypt_exness_credential(private_key)
