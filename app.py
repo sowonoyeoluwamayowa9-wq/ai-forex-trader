@@ -2357,6 +2357,44 @@ def exness_check_order_safety(
         raise ValueError(
             "Trading blocked: Exness has disabled this instrument."
         )
+# Check Exness weekly trading sessions (UTC)
+    trade_sessions = instrument_conditions.get("trade_sessions")
+
+    if not isinstance(trade_sessions, list) or not trade_sessions:
+        raise ValueError("Trading blocked: Trading schedule unavailable.")
+
+    now_utc = datetime.now(timezone.utc)
+    current_day = now_utc.strftime("%a")
+    current_time = now_utc.strftime("%H:%M:%S")
+
+    session_is_open = False
+
+    for session in trade_sessions:
+        if not isinstance(session, dict):
+            continue
+
+        if session.get("trade_mode") != "enabled":
+            continue
+
+        start = session.get("week_start_time", "")
+        end = session.get("week_end_time", "")
+
+        if not start or not end:
+            continue
+
+        start_day, start_time = start.split(",", 1)
+        end_day, end_time = end.split(",", 1)
+
+        if (
+            start_day.strip() == current_day
+            and end_day.strip() == current_day
+            and start_time.strip() <= current_time <= end_time.strip()
+        ):
+            session_is_open = True
+            break
+
+    if not session_is_open:
+        raise ValueError("Trading blocked: Outside Exness trading hours.")
     # Verify open positions
     snapshot = snapshot_data.get("snapshot", snapshot_data)
     positions = snapshot.get("positions")
