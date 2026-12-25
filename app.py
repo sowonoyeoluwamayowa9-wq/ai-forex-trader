@@ -81,6 +81,10 @@ def test_credential_encryption():
 
     return decrypted == test_value
     
+if not test_credential_encryption():
+    st.error("Credential encryption test failed.")
+    st.stop()
+    
 def get_forex_rate(base, quote):
     try:
         url = f"https://api.frankfurter.dev/v2/rate/{base.lower()}/{quote.lower()}"
