@@ -2,7 +2,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 import streamlit as st
 import pandas as pd
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from streamlit_autorefresh import st_autorefresh
 from supabase import create_client
 import urllib.request
