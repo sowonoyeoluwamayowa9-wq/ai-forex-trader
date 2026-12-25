@@ -19,6 +19,24 @@ def decrypt_exness_credential(value):
     key = st.secrets["CREDENTIAL_ENCRYPTION_KEY"]
     cipher = Fernet(key.encode())
     return cipher.decrypt(value.encode()).decode()
+def save_exness_credentials(user_id, account_id, api_key, private_key):
+    if not all([user_id, account_id, api_key, private_key]):
+        raise ValueError("All credential fields are required.")
+
+    encrypted_api_key = encrypt_exness_credential(api_key)
+    encrypted_private_key = encrypt_exness_credential(private_key)
+
+    result = supabase.table("user_exness_credentials").upsert(
+        {
+            "user_id": user_id,
+            "account_id": account_id,
+            "api_key_encrypted": encrypted_api_key,
+            "private_key_encrypted": encrypted_private_key
+        },
+        on_conflict="user_id,account_id"
+    ).execute()
+
+    return result
 def test_credential_encryption():
     test_value = "TEST_ONLY_NOT_A_REAL_KEY"
     encrypted = encrypt_exness_credential(test_value)
