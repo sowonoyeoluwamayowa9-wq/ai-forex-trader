@@ -1869,8 +1869,9 @@ else:
                     else:
                         risk_amount = risk_demo_balance * 0.01       
                     # Automatic Demo Trade Execution
+                    
                     if (
-                        auto_trading_enabled
+                        False
                         and open_loss_data_available
                         and not daily_trading_locked
                         and daily_starting_equity > 0
@@ -1880,7 +1881,6 @@ else:
                         and signal in ["BUY", "SELL"]
                         and trend in ["UPTREND", "DOWNTREND"]
                     ):
-
                         try:
                             latest_price = float(prices[-1])
 
