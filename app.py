@@ -9,6 +9,16 @@ from supabase import create_client
 import urllib.request
 import json
 import requests
+def encrypt_exness_credential(value):
+    key = st.secrets["CREDENTIAL_ENCRYPTION_KEY"]
+    cipher = Fernet(key.encode())
+    return cipher.encrypt(value.encode()).decode()
+
+
+def decrypt_exness_credential(value):
+    key = st.secrets["CREDENTIAL_ENCRYPTION_KEY"]
+    cipher = Fernet(key.encode())
+    return cipher.decrypt(value.encode()).decode()
 def get_forex_rate(base, quote):
     try:
         url = f"https://api.frankfurter.dev/v2/rate/{base.lower()}/{quote.lower()}"
