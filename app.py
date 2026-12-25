@@ -2791,7 +2791,10 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
 
             st.write("Account details:")
             st.json(account_data)
-            
+            st.write(
+                "Exness Account Status:",
+                account_data.get("settings", {}).get("account_status")
+            )
             st.write("Exness Account Snapshot:")
             st.json(snapshot_data)
             st.write("Available Exness Instruments:")
