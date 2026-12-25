@@ -2817,7 +2817,7 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
 if st.button("Test Order Preparation - No Trade"):
     try:
         test_payload = exness_prepare_order(
-            "EURUSD",
+            "GBPUSD",
             "buy",
             "0.01",
             "1.09000",
