@@ -2353,7 +2353,10 @@ def exness_check_order_safety(
 
     if settings.get("trade_mode") != "enabled":
         raise ValueError("Trading blocked: Account trading is disabled.")
-
+    if instrument_conditions.get("trade_mode") != "enabled":
+        raise ValueError(
+            "Trading blocked: Exness has disabled this instrument."
+        )
     # Verify open positions
     snapshot = snapshot_data.get("snapshot", snapshot_data)
     positions = snapshot.get("positions")
