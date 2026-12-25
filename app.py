@@ -2507,6 +2507,42 @@ def exness_check_order_safety(
 
     if side not in ["buy", "sell"]:
         raise ValueError("Invalid trade direction.")
+    # Maximum 1% risk per trade
+    contract_size = Decimal(str(
+        instrument_conditions.get("contract_size") or 0
+    ))
+
+    quote_currency = instrument_conditions.get(
+        "quote_currency"
+    )
+
+    if quote_currency != "USD":
+        raise ValueError(
+            "Trading blocked: USD risk conversion is not yet supported for this pair."
+        )
+
+    if (
+        not contract_size.is_finite()
+        or contract_size <= 0
+        or not entry.is_finite()
+        or not stop.is_finite()
+        or not requested_volume.is_finite()
+    ):
+        raise ValueError("Invalid risk calculation values.")
+
+    potential_loss = (
+        abs(entry - stop)
+        * requested_volume
+        * contract_size
+    )
+
+    maximum_risk = current_equity * Decimal("0.01")
+
+    if potential_loss > maximum_risk:
+        raise ValueError(
+            f"Trade blocked: Potential loss ${potential_loss:.2f} "
+            f"exceeds the 1% risk limit of ${maximum_risk:.2f}."
+        )
 
     # Validate price precision
     digits = int(instrument_conditions.get("point_digits", 0))
