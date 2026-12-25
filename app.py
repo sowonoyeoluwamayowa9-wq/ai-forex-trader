@@ -2357,17 +2357,35 @@ def exness_check_order_safety(
         raise ValueError(
             "Trading blocked: Exness has disabled this instrument."
         )
+
 # Check Exness weekly trading sessions (UTC)
     trade_sessions = instrument_conditions.get("trade_sessions")
 
     if not isinstance(trade_sessions, list) or not trade_sessions:
-        raise ValueError("Trading blocked: Trading schedule unavailable.")
+        raise ValueError(
+            "Trading blocked: Trading schedule unavailable."
+        )
 
     now_utc = datetime.now(timezone.utc)
-    current_day = now_utc.strftime("%a")
-    current_time = now_utc.strftime("%H:%M:%S")
+
+    day_numbers = {
+        "Mon": 0,
+        "Tue": 1,
+        "Wed": 2,
+        "Thu": 3,
+        "Fri": 4,
+        "Sat": 5,
+        "Sun": 6
+    }
+
+    current_minute = (
+        now_utc.weekday() * 1440
+        + now_utc.hour * 60
+        + now_utc.minute
+    )
 
     session_is_open = False
+    valid_sessions = 0
 
     for session in trade_sessions:
         if not isinstance(session, dict):
@@ -2379,22 +2397,60 @@ def exness_check_order_safety(
         start = session.get("week_start_time", "")
         end = session.get("week_end_time", "")
 
-        if not start or not end:
+        try:
+            start_day, start_time = start.split(",", 1)
+            end_day, end_time = end.split(",", 1)
+
+            start_day_number = day_numbers[start_day.strip()]
+            end_day_number = day_numbers[end_day.strip()]
+
+            start_clock = datetime.strptime(
+                start_time.strip(), "%H:%M:%S"
+            )
+
+            end_clock = datetime.strptime(
+                end_time.strip(), "%H:%M:%S"
+            )
+
+            start_minute = (
+                start_day_number * 1440
+                + start_clock.hour * 60
+                + start_clock.minute
+            )
+
+            end_minute = (
+                end_day_number * 1440
+                + end_clock.hour * 60
+                + end_clock.minute
+            )
+
+            valid_sessions += 1
+
+            if start_minute <= end_minute:
+                if start_minute <= current_minute <= end_minute:
+                    session_is_open = True
+                    break
+            else:
+                if (
+                    current_minute >= start_minute
+                    or current_minute <= end_minute
+                ):
+                    session_is_open = True
+                    break
+
+        except (ValueError, KeyError, AttributeError):
             continue
 
-        start_day, start_time = start.split(",", 1)
-        end_day, end_time = end.split(",", 1)
-
-        if (
-            start_day.strip() == current_day
-            and end_day.strip() == current_day
-            and start_time.strip() <= current_time <= end_time.strip()
-        ):
-            session_is_open = True
-            break
+    if valid_sessions == 0:
+        raise ValueError(
+            "Trading blocked: No valid enabled sessions found."
+        )
 
     if not session_is_open:
-        raise ValueError("Trading blocked: Outside Exness trading hours.")
+        raise ValueError(
+            "Trading blocked: Outside Exness trading hours."
+        )
+
     # Verify open positions
     snapshot = snapshot_data.get("snapshot", snapshot_data)
     positions = snapshot.get("positions")
