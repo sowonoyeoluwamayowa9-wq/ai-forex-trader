@@ -2763,6 +2763,27 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
             }, on_conflict="user_id").execute()
 
             st.success("Exness read-only connection successful!")
+            # Test Exness safety checks only - NO ORDERS
+            try:
+                exness_check_order_safety(
+                    account_data,
+                    snapshot_data,
+                    eurusd_conditions,
+                    "0.01",
+                    "1.09000",
+                    "1.10000",
+                    "buy",
+                    safety_test_mode=True
+                )
+
+                st.success(
+                    "Exness safety test passed."
+                )
+
+            except Exception as safety_error:
+                st.warning(
+                    f"Safety test result: {safety_error}"
+                )
 
             st.write("Account details:")
             st.json(account_data)
