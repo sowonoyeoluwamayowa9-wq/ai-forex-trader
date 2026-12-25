@@ -2366,9 +2366,9 @@ def exness_check_order_safety(
     safety_test_mode=False
 ):
     # Demo account only
-if (
-    not st.session_state.get("exness_auto_trading", False)
-    and not st.session_state.get("exness_safety_test_mode", False)
+    if (
+       not st.session_state.get("exness_auto_trading", False)
+       and not st.session_state.get("exness_safety_test_mode", False)
 ):
 
     # Automatic trading must be ON
