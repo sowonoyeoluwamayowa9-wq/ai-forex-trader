@@ -9,6 +9,7 @@ from supabase import create_client
 import urllib.request
 import json
 import requests
+
 def encrypt_exness_credential(value):
     key = st.secrets["CREDENTIAL_ENCRYPTION_KEY"]
     cipher = Fernet(key.encode())
@@ -19,6 +20,7 @@ def decrypt_exness_credential(value):
     key = st.secrets["CREDENTIAL_ENCRYPTION_KEY"]
     cipher = Fernet(key.encode())
     return cipher.decrypt(value.encode()).decode()
+    
 def save_exness_credentials(account_id, api_key, private_key):
     if not all([account_id, api_key, private_key]):
         raise ValueError("All credential fields are required.")
@@ -44,6 +46,7 @@ def save_exness_credentials(account_id, api_key, private_key):
     ).execute()
 
     return result
+    
 def get_exness_credentials(account_id):
     current_user = supabase.auth.get_user().user
 
@@ -77,6 +80,7 @@ def test_credential_encryption():
     decrypted = decrypt_exness_credential(encrypted)
 
     return decrypted == test_value
+    
 def get_forex_rate(base, quote):
     try:
         url = f"https://api.frankfurter.dev/v2/rate/{base.lower()}/{quote.lower()}"
