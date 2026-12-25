@@ -400,6 +400,34 @@ else:
                 st.error(f"Credential storage test error: {e}")
                 
         st.subheader("Your Trading Dashboard")
+        st.subheader("Connect Your Exness Account")
+
+        exness_account_id = st.text_input(
+            "Exness Account ID",
+            key="user_exness_account_id"
+        )
+
+        exness_api_key = st.text_input(
+            "Exness API Key",
+            type="password",
+            key="user_exness_api_key"
+        )
+
+        exness_private_key = st.text_area(
+            "Exness Private Key",
+            key="user_exness_private_key"
+        )
+
+        if st.button("Save Exness Credentials"):
+            try:
+                save_exness_credentials(
+                    exness_account_id.strip(),
+                    exness_api_key.strip(),
+                    exness_private_key.strip()
+                )
+                st.success("Exness credentials saved securely.")
+            except Exception as e:
+                st.error(f"Could not save credentials: {e}")
         if "exness_auto_trading" not in st.session_state:
             st.session_state.exness_auto_trading = False
 
