@@ -1,3 +1,4 @@
+from cryptography.fernet import Fernet
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 import streamlit as st
