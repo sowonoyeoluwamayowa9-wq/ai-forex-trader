@@ -2362,7 +2362,8 @@ def exness_check_order_safety(
     volume,
     stop_loss_price,
     entry_price,
-    side
+    side,
+    safety_test_mode=False
 ):
     # Demo account only
     if (
