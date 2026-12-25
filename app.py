@@ -44,6 +44,33 @@ def save_exness_credentials(account_id, api_key, private_key):
     ).execute()
 
     return result
+def get_exness_credentials(account_id):
+    current_user = supabase.auth.get_user().user
+
+    if not current_user:
+        raise ValueError("You must be logged in.")
+
+    result = supabase.table("user_exness_credentials").select(
+        "api_key_encrypted, private_key_encrypted"
+    ).eq(
+        "user_id", current_user.id
+    ).eq(
+        "account_id", account_id
+    ).limit(1).execute()
+
+    if not result.data:
+        return None
+
+    record = result.data[0]
+
+    return {
+        "api_key": decrypt_exness_credential(
+            record["api_key_encrypted"]
+        ),
+        "private_key": decrypt_exness_credential(
+            record["private_key_encrypted"]
+        )
+    }
 def test_credential_encryption():
     test_value = "TEST_ONLY_NOT_A_REAL_KEY"
     encrypted = encrypt_exness_credential(test_value)
