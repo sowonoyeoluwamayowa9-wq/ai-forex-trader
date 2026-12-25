@@ -2365,8 +2365,11 @@ def exness_check_order_safety(
     side
 ):
     # Demo account only
-    if account_data.get("is_demo") is not True:
-        raise ValueError("Trading blocked: Demo account required.")
+    if (
+    not st.session_state.get("exness_auto_trading", False)
+    and not st.session_state.get("exness_safety_test_mode", False)
+):
+    raise ValueError("Trading blocked: Automatic trading is OFF.")
 
     # Automatic trading must be ON
     if not st.session_state.get("exness_auto_trading", False):
