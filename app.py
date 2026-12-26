@@ -2316,10 +2316,19 @@ else:
             )
 
             st.subheader("AI Trading Journal")
-            st.metric("Total Closed Trades", len(closed_trades))
-            st.metric("Winning Trades", len(winning_trades))
-            st.metric("Win Rate", f"{win_rate:.1f}%")
-            st.metric("Total Profit/Loss", f"${total_profit_loss:.2f}")
+            journal_col1, journal_col2, journal_col3, journal_col4 = st.columns(4)
+
+            with journal_col1:
+                st.metric("Total Closed Trades", len(closed_trades))
+
+            with journal_col2:
+                st.metric("Winning Trades", len(winning_trades))
+
+            with journal_col3:
+                st.metric("Win Rate", f"{win_rate:.1f}%")
+
+            with journal_col4:
+                st.metric("Total Profit/Loss", f"${total_profit_loss:.2f}")
             st.subheader("AI Strategy Learning")
 
             if closed_trades:
