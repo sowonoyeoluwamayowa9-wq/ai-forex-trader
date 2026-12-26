@@ -266,22 +266,6 @@ st.set_page_config(
     layout="wide"
 )
 st.markdown("""
-/* Make app messages easy to read */
-[data-testid="stAlert"] {
-    background-color: #E8F7EE !important;
-    border: 1px solid #9AD5AE !important;
-}
-
-[data-testid="stAlert"] p {
-    color: #14532D !important;
-    font-weight: 800 !important;
-}
-/* Improve message text visibility */
-[data-testid="stAlert"] [data-testid="stMarkdownContainer"] p {
-    color: #14532D !important;
-    font-weight: 800 !important;
-    opacity: 1 !important;
-}
 <style>
 /* Dashboard text visibility */
 [data-testid="stMetricLabel"] {
