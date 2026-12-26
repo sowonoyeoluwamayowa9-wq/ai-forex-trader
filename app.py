@@ -2365,57 +2365,6 @@ def exness_signed_headers(
         ).decode().rstrip("=")
     }
 
-def exness_signed_headers(
-    path,
-    method="GET",
-    body=b"",
-    idempotency_key=""
-):
-    api_key = st.secrets["EXN_API_KEY"]
-    private_text = st.secrets["EXN_PRIVATE_KEY"].strip()
-
-    raw_key = bytes.fromhex(private_text)
-
-    if len(raw_key) != 64:
-        raise ValueError("Invalid Exness private key length.")
-
-    signing_key = Ed25519PrivateKey.from_private_bytes(
-        raw_key[:32]
-    )
-
-    timestamp = int(time.time() * 1000)
-
-    if isinstance(body, str):
-        body = body.encode("utf-8")
-
-    body_hash = base64.urlsafe_b64encode(
-        hashlib.sha256(body).digest()
-    ).decode().rstrip("=")
-
-    payload = json.dumps({
-        "api_key": api_key,
-        "idempotency_key": idempotency_key,
-        "timestamp": timestamp,
-        "sign_version": 1,
-        "method": method.upper(),
-        "path": path,
-        "body_hash": body_hash
-    }, separators=(",", ":")).encode("utf-8")
-
-    return {
-        "EXN-API-KEY": api_key,
-        "EXN-IDEMPOTENCY-KEY": idempotency_key,
-        "EXN-TIMESTAMP": str(timestamp),
-        "EXN-SIGN-VERSION": "1",
-        "EXN-DATA": base64.urlsafe_b64encode(
-            payload
-        ).decode().rstrip("="),
-        "EXN-SIGN": base64.urlsafe_b64encode(
-            signing_key.sign(payload)
-        ).decode().rstrip("=")
-    }
-
-
 
 def exness_get_request(host, path):
     headers = exness_signed_headers(path)
