@@ -263,7 +263,7 @@ def analyse_market(prices):
 st.set_page_config(
     page_title="AI Forex Trader",
     page_icon="📈",
-    layout="centered"
+    layout="wide"
 )
 
 st.title("📈 AI Forex Trader")
