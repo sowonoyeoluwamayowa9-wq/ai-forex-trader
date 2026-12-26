@@ -2346,7 +2346,7 @@ else:
 
                 best_pair = max(pair_results, key=pair_results.get)
 
-                st.write("Best Performing Forex Pair:", best_pair)
+                st.success(f"Best Performing Forex Pair: {best_pair}")
 
                 st.write("Performance by Currency Pair:")
 
