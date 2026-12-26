@@ -2385,11 +2385,20 @@ else:
                 len(winning_sells) / len(sell_trades) * 100
                 if sell_trades else 0
             )
+            performance_col1, performance_col2, performance_col3, performance_col4 = st.columns(4)
 
-            st.metric("Total BUY Trades", len(buy_trades))
-            st.metric("Total SELL Trades", len(sell_trades))
-            st.metric("BUY Win Rate", f"{buy_win_rate:.1f}%")
-            st.metric("SELL Win Rate", f"{sell_win_rate:.1f}%")
+            with performance_col1:
+                st.metric("Total BUY Trades", len(buy_trades))
+
+            with performance_col2:
+                st.metric("Total SELL Trades", len(sell_trades))
+
+            with performance_col3:
+                st.metric("BUY Win Rate", f"{buy_win_rate:.1f}%")
+
+            with performance_col4:
+                st.metric("SELL Win Rate", f"{sell_win_rate:.1f}%")
+            
             if demo_history.data:
                 display_trades = [
                     {
