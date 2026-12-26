@@ -2319,7 +2319,9 @@ def exness_signed_headers(
     path,
     method="GET",
     body=b"",
-    idempotency_key=""
+    idempotency_key="",
+    api_key=None,
+    private_text=None
 ):
     api_key = st.secrets["EXN_API_KEY"]
     private_text = st.secrets["EXN_PRIVATE_KEY"].strip()
