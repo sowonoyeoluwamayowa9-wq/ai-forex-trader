@@ -2362,7 +2362,22 @@ else:
 
                 best_pair = max(pair_results, key=pair_results.get)
 
-                st.success(f"Best Performing Forex Pair: {best_pair}")
+                st.markdown(
+                    f"""
+                    <div style="
+                       background-color: #E8F7EE;
+                       color: #14532D;
+                       padding: 15px;
+                       border: 1px solid #9AD5AE;
+                       border-radius: 10px;
+                       font-weight: bold;
+                       font-size: 17px;
+                   ">
+                       Best Performing Forex Pair: {best_pair}
+                   </div>
+                   """,
+                    unsafe_allow_html=True
+                )
 
                 st.write("Performance by Currency Pair:")
 
