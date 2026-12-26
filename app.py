@@ -2370,8 +2370,17 @@ def exness_signed_headers(
     }
 
 
-def exness_get_request(host, path):
-    headers = exness_signed_headers(path)
+def exness_get_request(host, path, account_id):
+    credentials = get_exness_credentials(account_id)
+
+    if not credentials:
+        raise ValueError("No Exness credentials found for this account.")
+
+    headers = exness_signed_headers(
+        path,
+        api_key=credentials["api_key"],
+        private_text=credentials["private_key"]
+    )
 
     response = requests.get(
         host + path,
