@@ -2239,7 +2239,23 @@ else:
                 .execute()
 
             if history.data:
-                st.dataframe(history.data, use_container_width=True)
+                history_col1, history_col2 = st.columns(2)
+
+                with history_col1:
+                    st.metric("Total AI Signals", len(history.data))
+
+                with history_col2:
+                    buy_signals = sum(
+                        1 for item in history.data
+                        if item.get("signal") == "BUY"
+                    )
+                    st.metric("BUY Signals", buy_signals)
+
+                st.dataframe(
+                   history.data,
+                   use_container_width=True,
+                   hide_index=True
+                )
             else:
                 st.info("No trading history yet.")
 
