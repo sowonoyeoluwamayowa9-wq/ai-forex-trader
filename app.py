@@ -2694,7 +2694,11 @@ def exness_check_order_safety(
 if st.session_state.user is not None and st.button("Test Exness Read-Only Connection"):
 
     try:
-        account_id = str(st.secrets["EXN_ACCOUNT_ID"]).strip()
+        account_id = str(
+            st.session_state.get("user_exness_account_id", "")
+        ).strip()
+        if not account_id:
+            raise ValueError("Please enter your Exness Account ID.")
         account_id = account_id.lstrip("#").strip()
 
         if not re.fullmatch(r"[1-9][0-9]*", account_id):
