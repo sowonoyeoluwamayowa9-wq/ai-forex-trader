@@ -1827,8 +1827,13 @@ else:
 
                 else:
                     signal, reason, confidence, trend = analyse_market(prices)
-                    st.metric("Trade Confidence Score", f"{confidence}%")
-                    st.write(f"Market Trend: {trend}")
+                    analysis_col1, analysis_col2 = st.columns(2)
+
+                    with analysis_col1:
+                        st.metric("Trade Confidence", f"{confidence}%")
+
+                    with analysis_col2:
+                        st.metric("Market Trend", trend)
                     trade_score = 0
 
                     if signal == "BUY" and trend == "UPTREND":
