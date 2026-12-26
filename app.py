@@ -74,6 +74,8 @@ def get_exness_credentials(account_id):
             record["private_key_encrypted"]
         )
     }
+
+
 def test_credential_encryption():
     test_value = "TEST_ONLY_NOT_A_REAL_KEY"
     encrypted = encrypt_exness_credential(test_value)
