@@ -276,6 +276,12 @@ st.markdown("""
     color: #14532D !important;
     font-weight: 800 !important;
 }
+/* Improve message text visibility */
+[data-testid="stAlert"] [data-testid="stMarkdownContainer"] p {
+    color: #14532D !important;
+    font-weight: 800 !important;
+    opacity: 1 !important;
+}
 <style>
 /* Dashboard text visibility */
 [data-testid="stMetricLabel"] {
