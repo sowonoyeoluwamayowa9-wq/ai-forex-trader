@@ -426,6 +426,18 @@ else:
                     exness_private_key.strip()
                 )
                 st.success("Exness credentials saved securely.")
+                saved_credentials = get_exness_credentials(
+                    exness_account_id.strip()
+                )
+
+                if (
+                    saved_credentials
+                    and saved_credentials["api_key"] == exness_api_key.strip()
+                    and saved_credentials["private_key"] == exness_private_key.strip()
+                ):
+                    st.success("Credential retrieval test passed.")
+                else:
+                    st.error("Credential retrieval test failed.")
             except Exception as e:
                 st.error(f"Could not save credentials: {e}")
         if "exness_auto_trading" not in st.session_state:
