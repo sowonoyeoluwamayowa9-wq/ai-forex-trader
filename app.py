@@ -553,7 +553,7 @@ else:
             st.warning(
                 f"Could not restore Exness account information: {e}"
             )
-st.subheader("Exness Demo Account")
+        st.subheader("Exness Demo Account")
 
 if st.session_state.exness_balance is not None:
     exness_col1, exness_col2, exness_col3, exness_col4 = st.columns(4)
