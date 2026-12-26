@@ -2728,7 +2728,8 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
             )
             nzdusd_conditions = exness_get_request(
                 access_point.rstrip("/"),
-                f"/v1/configuration/accounts/{account_id}/instruments/NZDUSD/conditions"
+                f"/v1/configuration/accounts/{account_id}/instruments/NZDUSD/conditions",
+                account_id
             )
             audusd_conditions = exness_get_request(
                 access_point.rstrip("/"),
