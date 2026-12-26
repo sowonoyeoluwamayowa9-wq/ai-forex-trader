@@ -2743,7 +2743,8 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
             )
             usdcad_conditions = exness_get_request(
                 access_point.rstrip("/"),
-                f"/v1/configuration/accounts/{account_id}/instruments/USDCAD/conditions"
+                f"/v1/configuration/accounts/{account_id}/instruments/USDCAD/conditions",
+                account_id
             )
             usdjpy_conditions = exness_get_request(
                 access_point.rstrip("/"),
