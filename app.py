@@ -2701,7 +2701,8 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
 
             discovery = exness_get_request(
                 gateway,
-                f"/v1/trading/access-point?account_id={account_id}"
+                f"/v1/trading/access-point?account_id={account_id}",
+                account_id
             )
 
             access_point = discovery.get("access_point")
