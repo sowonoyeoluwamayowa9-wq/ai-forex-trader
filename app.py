@@ -267,6 +267,28 @@ st.set_page_config(
 )
 st.markdown("""
 <style>
+/* Dashboard text visibility */
+[data-testid="stMetricLabel"] {
+    color: #172B4D !important;
+    font-size: 16px !important;
+    font-weight: 800 !important;
+}
+
+[data-testid="stMetricValue"] {
+    color: #1455B8 !important;
+    font-size: 28px !important;
+    font-weight: 800 !important;
+}
+
+[data-testid="stMarkdownContainer"] p {
+    color: #172B4D !important;
+    font-weight: 600 !important;
+}
+
+[data-testid="stDataFrame"] {
+    border: 1px solid #DCE5F2;
+    border-radius: 10px;
+}
 /* Login screen improvements */
 [data-testid="stWidgetLabel"] p {
     color: #172B4D !important;
