@@ -265,6 +265,43 @@ st.set_page_config(
     page_icon="📈",
     layout="wide"
 )
+st.markdown("""
+<style>
+.stApp {
+    background-color: #F4F7FC;
+    color: #172B4D;
+}
+
+[data-testid="stSidebar"] {
+    background-color: #EAF1FC;
+}
+
+h1, h2, h3 {
+    color: #1455B8;
+}
+
+.stButton > button {
+    background-color: #1455B8;
+    color: white;
+    border-radius: 10px;
+    border: none;
+    font-weight: bold;
+    min-height: 42px;
+}
+
+.stButton > button:hover {
+    background-color: #0D3F8F;
+    color: white;
+}
+
+[data-testid="stMetric"] {
+    background-color: white;
+    padding: 16px;
+    border-radius: 12px;
+    border: 1px solid #DCE5F2;
+}
+</style>
+""", unsafe_allow_html=True)
 
 st.title("📈 AI Forex Trader")
 st.caption("Your automated Forex trading platform")
