@@ -2330,6 +2330,7 @@ else:
             with journal_col4:
                 st.metric("Total Profit/Loss", f"${total_profit_loss:.2f}")
             st.subheader("AI Strategy Learning")
+            st.subheader("BUY/SELL Performance Analysis")
 
             if closed_trades:
                 pair_results = {}
