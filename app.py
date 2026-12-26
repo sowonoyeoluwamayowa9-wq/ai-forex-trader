@@ -426,25 +426,6 @@ else:
                     exness_private_key.strip()
                 )
                 st.success("Exness credentials saved securely.")
-                saved_credentials = get_exness_credentials(
-                    exness_account_id.strip()
-                )
-
-                if (
-                    saved_credentials
-                    and saved_credentials["api_key"] == exness_api_key.strip()
-                    and saved_credentials["private_key"] == exness_private_key.strip()
-                ):
-                    st.success("Credential retrieval test passed.")
-                    supabase.table("user_exness_credentials").delete().eq(
-                        "user_id", user.id
-                    ).eq(
-                        "account_id", exness_account_id.strip()
-                    ).execute()
-
-                    st.success("Temporary test credentials deleted.")
-                else:
-                    st.error("Credential retrieval test failed.")
             except Exception as e:
                 st.error(f"Could not save credentials: {e}")
         if "exness_auto_trading" not in st.session_state:
