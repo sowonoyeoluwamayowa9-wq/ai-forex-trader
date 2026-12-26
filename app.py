@@ -2748,15 +2748,18 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
             )
             usdjpy_conditions = exness_get_request(
                 access_point.rstrip("/"),
-                f"/v1/configuration/accounts/{account_id}/instruments/USDJPY/conditions"
+                f"/v1/configuration/accounts/{account_id}/instruments/USDJPY/conditions",
+                account_id
             )
             gbpusd_conditions = exness_get_request(
                 access_point.rstrip("/"),
-                f"/v1/configuration/accounts/{account_id}/instruments/GBPUSD/conditions"
+                f"/v1/configuration/accounts/{account_id}/instruments/GBPUSD/conditions",
+                account_id
             )
             eurusd_conditions = exness_get_request(
                 access_point.rstrip("/"),
-                f"/v1/configuration/accounts/{account_id}/instruments/EURUSD/conditions"
+                f"/v1/configuration/accounts/{account_id}/instruments/EURUSD/conditions",
+                account_id
             )
             st.write("EURUSD conditions:", eurusd_conditions)
             st.write("EURUSD trading sessions:", eurusd_conditions.get("trade_sessions"))
