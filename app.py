@@ -267,6 +267,38 @@ st.set_page_config(
 )
 st.markdown("""
 <style>
+/* Login screen improvements */
+[data-testid="stWidgetLabel"] p {
+    color: #172B4D !important;
+    font-size: 18px !important;
+    font-weight: 800 !important;
+}
+
+.stTextInput input {
+    background-color: #FFFFFF !important;
+    color: #172B4D !important;
+    font-size: 17px !important;
+    font-weight: 600 !important;
+    border: 2px solid #1455B8 !important;
+    border-radius: 10px !important;
+    min-height: 48px;
+}
+
+.stTextInput input::placeholder {
+    color: #64748B !important;
+    font-weight: 500 !important;
+}
+
+.stButton > button {
+    font-size: 17px !important;
+    font-weight: 800 !important;
+    min-height: 50px;
+    border-radius: 12px;
+}
+
+.stApp {
+    font-size: 16px;
+}
 .stApp {
     background-color: #F4F7FC;
     color: #172B4D;
