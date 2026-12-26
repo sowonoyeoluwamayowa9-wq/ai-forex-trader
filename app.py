@@ -553,30 +553,36 @@ else:
             st.warning(
                 f"Could not restore Exness account information: {e}"
             )
-        st.subheader("Exness Demo Account")
+st.subheader("Exness Demo Account")
 
-        if st.session_state.exness_balance is not None:
-            exness_col1, exness_col2, exness_col3, exness_col4 = st.columns(4)
+if st.session_state.exness_balance is not None:
+    exness_col1, exness_col2, exness_col3, exness_col4 = st.columns(4)
 
-            exness_col1.metric(
-                "Exness Balance",
-                f"${float(st.session_state.exness_balance):,.2f}"
-            )
+    with exness_col1:
+        st.metric(
+            "Account Balance",
+            f"${float(st.session_state.exness_balance):,.2f}"
+        )
 
-            exness_col2.metric(
-                "Exness Equity",
-                f"${float(st.session_state.exness_equity):,.2f}"
-                if st.session_state.exness_equity is not None else "N/A"
-            )
-            exness_col4.metric(
-                "Floating Profit/Loss",
-                f"${st.session_state.exness_floating_pnl:,.2f}"
-            )
-            exness_col3.metric(
-                "Used Margin",
-                f"${float(st.session_state.exness_margin):,.2f}"
-                if st.session_state.exness_margin is not None else "N/A"
-            )
+    with exness_col2:
+        st.metric(
+            "Account Equity",
+            f"${float(st.session_state.exness_equity):,.2f}"
+            if st.session_state.exness_equity is not None else "N/A"
+        )
+
+    with exness_col3:
+        st.metric(
+            "Used Margin",
+            f"${float(st.session_state.exness_margin):,.2f}"
+            if st.session_state.exness_margin is not None else "N/A"
+        )
+
+    with exness_col4:
+        st.metric(
+            "Floating Profit/Loss",
+            f"${float(st.session_state.exness_floating_pnl):,.2f}"
+        )
 
         else:
             st.info("Connect your Exness Demo account to display its balance.")
