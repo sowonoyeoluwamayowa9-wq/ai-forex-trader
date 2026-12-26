@@ -2323,8 +2323,10 @@ def exness_signed_headers(
     api_key=None,
     private_text=None
 ):
-    api_key = st.secrets["EXN_API_KEY"]
-    private_text = st.secrets["EXN_PRIVATE_KEY"].strip()
+    if not api_key or not private_text:
+    raise ValueError("User Exness credentials are required.")
+
+    private_text = private_text.strip()
 
     raw_key = bytes.fromhex(private_text)
 
