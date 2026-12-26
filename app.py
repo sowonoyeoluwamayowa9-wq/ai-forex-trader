@@ -426,7 +426,7 @@ else:
                     exness_private_key.strip()
                 )
                 st.success("Exness credentials saved securely.")
-                    saved_credentials = get_exness_credentials(
+                saved_credentials = get_exness_credentials(
                     exness_account_id.strip()
                 )
 
