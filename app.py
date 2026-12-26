@@ -369,35 +369,6 @@ else:
         }).execute()
 
         st.success("Welcome, " + user.email)
-        if st.button("Test Credential Storage"):
-            try:
-                test_account = "ENCRYPTION_TEST_ONLY"
-
-                save_exness_credentials(
-                    test_account,
-                    "FAKE_API_KEY",
-                    "FAKE_PRIVATE_KEY"
-                )
-
-                test_result = get_exness_credentials(test_account)
-
-                if (
-                    test_result
-                    and test_result["api_key"] == "FAKE_API_KEY"
-                    and test_result["private_key"] == "FAKE_PRIVATE_KEY"
-                ):
-                    st.success("Credential storage test passed.")
-                else:
-                    st.error("Credential storage test failed.")
-
-                supabase.table("user_exness_credentials").delete().eq(
-                    "user_id", user.id
-                ).eq(
-                    "account_id", test_account
-                ).execute()
-
-            except Exception as e:
-                st.error(f"Credential storage test error: {e}")
                 
         st.subheader("Your Trading Dashboard")
         st.subheader("Connect Your Exness Account")
