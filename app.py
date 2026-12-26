@@ -2425,19 +2425,19 @@ def exness_post_request(host, path, payload, idempotency_key, account_id):
         separators=(",", ":")
     )
 
-credentials = get_exness_credentials(account_id)
+    credentials = get_exness_credentials(account_id)
 
-if not credentials:
-    raise ValueError("No Exness credentials found for this account.")
+    if not credentials:
+        raise ValueError("No Exness credentials found for this account.")
 
-headers = exness_signed_headers(
-    path,
-    method="POST",
-    body=body,
-    idempotency_key=idempotency_key,
-    api_key=credentials["api_key"],
-    private_text=credentials["private_key"]
-)
+    headers = exness_signed_headers(
+        path,
+        method="POST",
+        body=body,
+        idempotency_key=idempotency_key,
+        api_key=credentials["api_key"],
+        private_text=credentials["private_key"]
+    )
 
     headers["Content-Type"] = "application/json"
     headers["Accept"] = "application/json"
