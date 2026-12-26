@@ -332,6 +332,22 @@ h1, h2, h3 {
     border-radius: 12px;
     border: 1px solid #DCE5F2;
 }
+/* Make Login and Create Account clear */
+[data-testid="stRadio"] label {
+    color: #1455B8 !important;
+    font-size: 18px !important;
+    font-weight: 800 !important;
+}
+
+[data-testid="stRadio"] label p {
+    color: #1455B8 !important;
+    font-size: 18px !important;
+    font-weight: 800 !important;
+}
+
+[data-testid="stRadio"] {
+    margin-bottom: 15px;
+}
 </style>
 """, unsafe_allow_html=True)
 
