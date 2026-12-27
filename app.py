@@ -376,8 +376,12 @@ h1, h2, h3 {
     border: 1px solid #1455B8 !important;
 }
 
-[data-testid="stAlert"] * {
+[data-testid="stAlert"],
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] span,
+[data-testid="stAlert"] div {
     color: #172B4D !important;
+    background-color: #EAF1FC !important;
     opacity: 1 !important;
     font-weight: 700 !important;
 }
