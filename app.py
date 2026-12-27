@@ -499,9 +499,10 @@ else:
         selected_page = st.sidebar.radio(
             "Navigation",
             ["Dashboard", "AI Trading", "History", "Settings", "Support"]
-        )        
-        st.subheader("Your Trading Dashboard")
-        st.subheader("Connect Your Exness Account")
+        )
+        if selected_page == "Dashboard":
+           st.subheader("Your Trading Dashboard")
+           st.subheader("Connect Your Exness Account")
 
         exness_account_id = st.text_input(
             "Exness Account ID",
