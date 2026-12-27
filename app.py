@@ -599,222 +599,201 @@ else:
             st.warning(
                 f"Could not restore Exness account information: {e}"
             )
-        st.subheader("Exness Demo Account")
+        if selected_page == "Dashboard":
+            st.subheader("Exness Demo Account")
 
-        if st.session_state.exness_balance is not None:
-            exness_col1, exness_col2, exness_col3, exness_col4 = st.columns(4)
+            if st.session_state.exness_balance is not None:
+                exness_col1, exness_col2, exness_col3, exness_col4 = st.columns(4)
 
-            with exness_col1:
-                st.metric(
-                    "Account Balance",
-                    f"${float(st.session_state.exness_balance):,.2f}"
-                )
-
-            with exness_col2:
-                st.metric(
-                    "Account Equity",
-                    f"${float(st.session_state.exness_equity):,.2f}"
-                    if st.session_state.exness_equity is not None else "N/A"
-                )
-
-            with exness_col3:
-                st.metric(
-                    "Used Margin",
-                    f"${float(st.session_state.exness_margin):,.2f}"
-                    if st.session_state.exness_margin is not None else "N/A"
-                )
-
-            with exness_col4:
-                st.metric(
-                    "Floating Profit/Loss",
-                    f"${float(st.session_state.exness_floating_pnl):,.2f}"
-                )
-
-        else:
-            st.info("Connect your Exness Demo account to display its balance.")
-
-        st.info("You are currently in demo mode.")
-        st.metric(
-            "Today's Exness Profit/Loss",
-            f"${st.session_state.exness_daily_pnl:,.2f}"
-              )  
-        exness_starting_equity = float(
-            st.session_state.get(
-                "exness_daily_starting_equity", 0
-            ) or 0
-        )
-
-        exness_daily_loss_limit = (
-            exness_starting_equity * 0.05
-        )
-
-        if exness_starting_equity <= 0:
-            st.warning(
-                "Exness daily loss limit unavailable. "
-                "Starting equity has not been verified."
-            )
-
-        elif st.session_state.exness_daily_pnl <= -exness_daily_loss_limit:
-            st.error(
-                f"WARNING: Your 5% daily Exness loss limit "
-                f"(${exness_daily_loss_limit:,.2f}) has been reached."
-            )
-
-        else:
-            st.success(
-                f"Your Exness daily loss is within the "
-                f"5% limit (${exness_daily_loss_limit:,.2f})."
-            )
-        if st.session_state.exness_daily_pnl >= 50:
-            st.success(
-                "PROFIT TARGET REACHED! Your Exness Demo account "
-                "has reached today's $50 profit target."
+                with exness_col1:
+                    st.metric(
+                        "Account Balance",
+                        f"${float(st.session_state.exness_balance):,.2f}"
                     )
-        st.subheader("Exness Daily Performance Summary")
-        if st.session_state.exness_balance is not None:
-            st.metric(
-                "Starting Equity",
-                f"${st.session_state.get('exness_daily_starting_equity', 0):,.2f}"
-            )
 
-            st.metric(
-                "Current Equity",
-                f"${float(st.session_state.exness_equity):,.2f}"
-            )
+                with exness_col2:
+                    st.metric(
+                        "Account Equity",
+                        f"${float(st.session_state.exness_equity):,.2f}"
+                        if st.session_state.exness_equity is not None else "N/A"
+                    )
 
+                with exness_col3:
+                    st.metric(
+                        "Used Margin",
+                        f"${float(st.session_state.exness_margin):,.2f}"
+                        if st.session_state.exness_margin is not None else "N/A"
+                    )
+
+                with exness_col4:
+                    st.metric(
+                        "Floating Profit/Loss",
+                        f"${float(st.session_state.exness_floating_pnl):,.2f}"
+                    )
+            else:
+                st.info("Connect your Exness Demo account to display its balance.")
+
+            st.info("You are currently in demo mode.")
             st.metric(
-                "Today's Profit/Loss",
+                "Today's Exness Profit/Loss",
                 f"${st.session_state.exness_daily_pnl:,.2f}"
             )
 
-            if st.session_state.exness_daily_pnl >= 50:
-                st.success("Daily profit target reached: +$50!")
+            exness_starting_equity = float(
+                st.session_state.get("exness_daily_starting_equity", 0) or 0
+            )
+            exness_daily_loss_limit = exness_starting_equity * 0.05
+
+            if exness_starting_equity <= 0:
+                st.warning(
+                    "Exness daily loss limit unavailable. "
+                    "Starting equity has not been verified."
+                )
             elif st.session_state.exness_daily_pnl <= -exness_daily_loss_limit:
                 st.error(
-                    f"Daily loss limit reached: "
-                    f"-${exness_daily_loss_limit:,.2f} (5%)."
-            )
-            else:
-                st.info("Daily performance is within your limits.")
-        st.subheader("Exness Weekly Performance Report")
-
-        from datetime import date, timedelta
-
-        from datetime import datetime
-        from zoneinfo import ZoneInfo
-
-        today = datetime.now(
-            ZoneInfo("Africa/Lagos")
-        ).date()
-        week_start = today - timedelta(days=today.weekday())
-
-        weekly_records = supabase.table(
-            "exness_daily_snapshots"
-        ).select("daily_pnl").eq(
-            "user_id", user.id
-        ).gte(
-            "snapshot_date", week_start.isoformat()
-        ).lte(
-            "snapshot_date", today.isoformat()
-        ).execute()
-
-        daily_results = [
-            float(record["daily_pnl"])
-            for record in (weekly_records.data or [])
-            if record.get("daily_pnl") is not None
-        ]
-
-        weekly_profit = sum(daily_results)
-        profitable_days = sum(1 for result in daily_results if result > 0)
-        losing_days = sum(1 for result in daily_results if result < 0)
-
-        st.metric("Weekly Profit/Loss", f"${weekly_profit:,.2f}")
-        st.metric("Profitable Days", profitable_days)
-        st.metric("Losing Days", losing_days)
-        st.subheader("Exness Monthly Performance Report")
-
-        from datetime import date
-        import calendar
-
-        from datetime import datetime
-        from zoneinfo import ZoneInfo
-
-        today = datetime.now(
-            ZoneInfo("Africa/Lagos")
-        ).date()
-        month_start = today.replace(day=1)
-
-        monthly_records = supabase.table(
-            "exness_daily_snapshots"
-        ).select("daily_pnl").eq(
-            "user_id", user.id
-        ).gte(
-            "snapshot_date", month_start.isoformat()
-        ).lte(
-            "snapshot_date", today.isoformat()
-        ).execute()
-
-        monthly_results = [
-            float(record["daily_pnl"])
-            for record in (monthly_records.data or [])
-            if record.get("daily_pnl") is not None
-        ]
-
-        monthly_profit = sum(monthly_results)
-        monthly_profitable_days = sum(
-            1 for result in monthly_results if result > 0
-        )
-        monthly_losing_days = sum(
-            1 for result in monthly_results if result < 0
-        )
-
-        st.metric("Monthly Profit/Loss", f"${monthly_profit:,.2f}")
-        st.metric("Monthly Profitable Days", monthly_profitable_days)
-        st.metric("Monthly Losing Days", monthly_losing_days)
-        st.subheader("Exness Risk Management Dashboard")
-        starting_equity = st.session_state.get(
-            "exness_daily_starting_equity", 0
-        )
-
-        if starting_equity > 0:
-            daily_drawdown = (
-                -st.session_state.exness_daily_pnl
-                / starting_equity
-            ) * 100
-
-            st.metric(
-                "Daily Drawdown",
-                f"{daily_drawdown:.2f}%"
-            )
-
-            if daily_drawdown >= 5:
-                st.warning(
-                    "RISK WARNING: Daily drawdown has reached 5% or more."
+                    f"WARNING: Your 5% daily Exness loss limit "
+                    f"(${exness_daily_loss_limit:,.2f}) has been reached."
                 )
             else:
                 st.success(
-                    "Daily drawdown is currently below 5%."
+                    f"Your Exness daily loss is within the "
+                    f"5% limit (${exness_daily_loss_limit:,.2f})."
                 )
 
-        else:
-            st.metric("Daily Drawdown", "Unavailable")
-            st.warning(
-                "Cannot calculate daily drawdown because "
-                "starting equity is unavailable."
+            if st.session_state.exness_daily_pnl >= 50:
+                st.success(
+                    "PROFIT TARGET REACHED! Your Exness Demo account "
+                    "has reached today's $50 profit target."
+                )
+
+            st.subheader("Exness Daily Performance Summary")
+
+            if st.session_state.exness_balance is not None:
+                st.metric(
+                    "Starting Equity",
+                    f"${st.session_state.get('exness_daily_starting_equity', 0):,.2f}"
+                )
+                st.metric(
+                    "Current Equity",
+                    f"${float(st.session_state.exness_equity):,.2f}"
+                )
+                st.metric(
+                    "Today's Profit/Loss",
+                    f"${st.session_state.exness_daily_pnl:,.2f}"
+                )
+
+                if st.session_state.exness_daily_pnl >= 50:
+                    st.success("Daily profit target reached: +$50!")
+                elif st.session_state.exness_daily_pnl <= -exness_daily_loss_limit:
+                    st.error(
+                        f"Daily loss limit reached: "
+                        f"-${exness_daily_loss_limit:,.2f} (5%)."
+                    )
+                else:
+                    st.info("Daily performance is within your limits.")
+
+            st.subheader("Exness Weekly Performance Report")
+
+            from datetime import timedelta, datetime
+            from zoneinfo import ZoneInfo
+
+            today = datetime.now(ZoneInfo("Africa/Lagos")).date()
+            week_start = today - timedelta(days=today.weekday())
+
+            weekly_records = supabase.table(
+                "exness_daily_snapshots"
+            ).select("daily_pnl").eq(
+                "user_id", user.id
+            ).gte(
+                "snapshot_date", week_start.isoformat()
+            ).lte(
+                "snapshot_date", today.isoformat()
+            ).execute()
+
+            daily_results = [
+                float(record["daily_pnl"])
+                for record in (weekly_records.data or [])
+                if record.get("daily_pnl") is not None
+            ]
+
+            weekly_profit = sum(daily_results)
+            profitable_days = sum(1 for result in daily_results if result > 0)
+            losing_days = sum(1 for result in daily_results if result < 0)
+
+            st.metric("Weekly Profit/Loss", f"${weekly_profit:,.2f}")
+            st.metric("Profitable Days", profitable_days)
+            st.metric("Losing Days", losing_days)
+
+            st.subheader("Exness Monthly Performance Report")
+
+            month_start = today.replace(day=1)
+
+            monthly_records = supabase.table(
+                "exness_daily_snapshots"
+            ).select("daily_pnl").eq(
+                "user_id", user.id
+            ).gte(
+                "snapshot_date", month_start.isoformat()
+            ).lte(
+                "snapshot_date", today.isoformat()
+            ).execute()
+
+            monthly_results = [
+                float(record["daily_pnl"])
+                for record in (monthly_records.data or [])
+                if record.get("daily_pnl") is not None
+            ]
+
+            monthly_profit = sum(monthly_results)
+            monthly_profitable_days = sum(
+                1 for result in monthly_results if result > 0
             )
-        st.subheader("Exness Open Positions")
+            monthly_losing_days = sum(
+                1 for result in monthly_results if result < 0
+            )
 
-        exness_positions = st.session_state.get(
-            "exness_positions", []
-        )
+            st.metric("Monthly Profit/Loss", f"${monthly_profit:,.2f}")
+            st.metric("Monthly Profitable Days", monthly_profitable_days)
+            st.metric("Monthly Losing Days", monthly_losing_days)
 
-        if exness_positions:
-            st.write(f"Open positions: {len(exness_positions)}")
-            st.json(exness_positions)
-        else:
-            st.info("There are currently no open Exness positions.")
+            st.subheader("Exness Risk Management Dashboard")
+
+            starting_equity = st.session_state.get(
+                "exness_daily_starting_equity", 0
+            )
+
+            if starting_equity > 0:
+                daily_drawdown = (
+                    -st.session_state.exness_daily_pnl / starting_equity
+                ) * 100
+
+                st.metric("Daily Drawdown", f"{daily_drawdown:.2f}%")
+
+                if daily_drawdown >= 5:
+                    st.warning(
+                        "RISK WARNING: Daily drawdown has reached 5% or more."
+                    )
+                else:
+                    st.success("Daily drawdown is currently below 5%.")
+            else:
+                st.metric("Daily Drawdown", "Unavailable")
+                st.warning(
+                    "Cannot calculate daily drawdown because "
+                    "starting equity is unavailable."
+                )
+            
+            st.subheader("Exness Open Positions")
+
+            exness_positions = st.session_state.get(
+                "exness_positions", []
+            )
+
+            if exness_positions:
+                st.write(f"Open positions: {len(exness_positions)}")
+                st.json(exness_positions)
+            else:
+                st.info("There are currently no open Exness positions.")
         max_demo_positions = 3
-
         open_demo_positions = supabase.table(
             "demo_trades"
         ).select("id").eq(
