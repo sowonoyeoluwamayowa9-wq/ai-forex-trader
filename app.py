@@ -390,13 +390,6 @@ h1, h2, h3 {
 
 st.title("📈 AI Forex Trader")
 st.caption("Your automated Forex trading platform")
-# Main navigation
-st.sidebar.title("AI Forex Trader")
-
-selected_page = st.sidebar.radio(
-    "Navigation",
-    ["Dashboard", "AI Trading", "History", "Settings", "Support"]
-)
 
 # Create a separate Supabase client for each Streamlit session
 if "supabase_client" not in st.session_state:
