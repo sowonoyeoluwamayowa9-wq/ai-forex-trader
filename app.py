@@ -493,7 +493,13 @@ else:
         }).execute()
 
         st.success("Welcome, " + user.email)
-                
+        # Main navigation
+        st.sidebar.title("AI Forex Trader")
+
+        selected_page = st.sidebar.radio(
+            "Navigation",
+            ["Dashboard", "AI Trading", "History", "Settings", "Support"]
+        )        
         st.subheader("Your Trading Dashboard")
         st.subheader("Connect Your Exness Account")
 
