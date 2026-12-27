@@ -534,10 +534,11 @@ else:
         if "exness_auto_trading" not in st.session_state:
             st.session_state.exness_auto_trading = False
 
-        st.session_state.exness_auto_trading = st.toggle(
-            "Enable Exness Automatic Trading",
-            value=st.session_state.exness_auto_trading,
-            help="Automatic trading is disabled by default."
+        if selected_page == "Settings":
+            st.session_state.exness_auto_trading = st.toggle(
+                "Enable Exness Automatic Trading",
+                value=st.session_state.exness_auto_trading,
+                help="Automatic trading is disabled by default."
         )
         # Restore today's Exness starting equity from Supabase
         from datetime import datetime
