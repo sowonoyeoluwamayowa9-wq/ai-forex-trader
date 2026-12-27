@@ -900,17 +900,21 @@ else:
             "status", "OPEN"
         ).execute().count or 0
 
+        st.subheader("Demo Account Overview")
+
         col1, col2 = st.columns(2)
 
-        col1.metric(
-            "Demo Balance",
-            f"${demo_balance:,.2f}"
-        )
+        with col1:
+            st.metric(
+                "💰 Demo Balance",
+                f"${demo_balance:,.2f}"
+            )
 
-        col2.metric(
-            "Open Trades",
-            open_trade_count
-        )
+        with col2:
+            st.metric(
+                "📊 Open Trades",
+                open_trade_count
+            )
         # Demo Risk Information
         demo_risk_limit = demo_balance * 0.01
 
