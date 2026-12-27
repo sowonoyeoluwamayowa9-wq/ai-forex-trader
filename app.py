@@ -370,6 +370,17 @@ h1, h2, h3 {
 [data-testid="stRadio"] {
     margin-bottom: 15px;
 }
+/* Make all app messages readable */
+[data-testid="stAlert"] {
+    background-color: #EAF1FC !important;
+    border: 1px solid #1455B8 !important;
+}
+
+[data-testid="stAlert"] * {
+    color: #172B4D !important;
+    opacity: 1 !important;
+    font-weight: 700 !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
