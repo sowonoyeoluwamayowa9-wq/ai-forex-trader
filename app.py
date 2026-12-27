@@ -539,7 +539,7 @@ else:
                 "Enable Exness Automatic Trading",
                 value=st.session_state.exness_auto_trading,
                 help="Automatic trading is disabled by default."
-        )
+            )
         # Restore today's Exness starting equity from Supabase
         from datetime import datetime
         from zoneinfo import ZoneInfo
