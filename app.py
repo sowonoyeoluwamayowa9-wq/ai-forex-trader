@@ -2522,8 +2522,43 @@ else:
 
                             st.success("Your support message was sent successfully!")
 
-                        except Exception as e:
-                            st.error(f"Could not send support message: {e}")
+                   except Exception as e:
+            if user_role == "admin":
+                st.divider()
+                st.title("🔐 Admin Support Inbox")
+
+                try:
+                    support_result = supabase.table(
+                        "support_messages"
+                    ).select(
+                        "*"
+                    ).order(
+                        "created_at", desc=True
+                    ).execute()
+
+                    support_requests = support_result.data or []
+
+                    st.write(
+                        f"Total support messages: {len(support_requests)}"
+                    )
+
+                    if support_requests:
+                        for request in support_requests:
+                            with st.expander(
+                                request["subject"]
+                            ):
+                                st.write("**Message:**")
+                                st.write(request["message"])
+                                st.write("**User ID:**")
+                                st.write(request["user_id"])
+                                st.write("**Submitted:**")
+                                st.write(request["created_at"])
+                    else:
+                        st.info("No support messages yet.")
+
+                except Exception as e:
+                    st.error(f"Could not load support messages: {e}")
+                        
         if st.button("Logout"):
             supabase.auth.sign_out()
             st.session_state.user = None
