@@ -2596,7 +2596,7 @@ else:
 
                 except Exception as e:
                     st.error(f"Could not load support messages: {e}")
-                    else:
+                   else:
                         st.info("No support messages yet.")
 
                 except Exception as e:
