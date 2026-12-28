@@ -900,176 +900,176 @@ else:
         ).eq(
             "status", "OPEN"
         ).execute().count or 0
+        if selected_page == "AI Trading":
+            st.subheader("Demo Account Overview")
 
-        st.subheader("Demo Account Overview")
+            col1, col2 = st.columns(2)
 
-        col1, col2 = st.columns(2)
-
-        with col1:
-            st.metric(
-                "💰 Demo Balance",
-                f"${demo_balance:,.2f}"
-            )
-
-        with col2:
-            st.metric(
-                "📊 Open Trades",
-                open_trade_count
-            )
-        # Demo Risk Information
-        demo_risk_limit = demo_balance * 0.01
-
-        st.subheader("🛡️ Demo Risk Information")
-        st.caption("Your demo account uses a maximum risk limit of 1% per trade.")
-
-        risk_col1, risk_col2 = st.columns(2)
-
-        with risk_col1:
-            st.metric(
-                "Current Demo Balance",
-                f"${demo_balance:,.2f}"
-            )
-
-        with risk_col2:
-            st.metric(
-                "Maximum Risk Per Trade",
-                f"${demo_risk_limit:,.2f}"
-            )
-        st.subheader("Demo Risk Calculator")
-
-        risk_preview_pair = st.selectbox(
-            "Choose Forex Pair",
-            ["EUR/USD", "GBP/USD", "USD/JPY"],
-            key="risk_preview_pair"
-        )
-
-        if st.button(
-            "Calculate Position Size",
-            key="calculate_risk_preview"
-        ):
-            preview_prices, preview_error = get_historical_prices(
-                risk_preview_pair
-            )
-
-            if not preview_prices:
-                st.warning(
-                    f"Could not calculate position size: {preview_error}"
-                )
-            else:
-                preview_entry = float(preview_prices[-1])
-
-                preview_stop = (
-                    preview_entry * 0.995
-                )
-
-                preview_stop_distance = abs(
-                    preview_entry - preview_stop
-                )
-
-                if risk_preview_pair.endswith("/JPY"):
-                    preview_risk_per_unit = (
-                        preview_stop_distance / preview_stop
-                    )
-                else:
-                    preview_risk_per_unit = preview_stop_distance
-
-                preview_units = int(
-                    demo_risk_limit / preview_risk_per_unit
-                )
-
+            with col1:
                 st.metric(
-                    "Estimated Trade Units",
-                    f"{preview_units:,}"
+                    "💰 Demo Balance",
+                    f"${demo_balance:,.2f}"
                 )
-                
 
+            with col2:
                 st.metric(
-                    "Maximum Risk",
+                    "📊 Open Trades",
+                    open_trade_count
+                )
+            # Demo Risk Information
+            demo_risk_limit = demo_balance * 0.01
+
+            st.subheader("🛡️ Demo Risk Information")
+            st.caption("Your demo account uses a maximum risk limit of 1% per trade.")
+
+            risk_col1, risk_col2 = st.columns(2)
+
+            with risk_col1:
+                st.metric(
+                    "Current Demo Balance",
+                    f"${demo_balance:,.2f}"
+                )
+
+            with risk_col2:
+                st.metric(
+                    "Maximum Risk Per Trade",
                     f"${demo_risk_limit:,.2f}"
                 )
+            st.subheader("Demo Risk Calculator")
 
-                st.metric(
-                    "Estimated Entry Price",
-                    f"{preview_entry:.5f}"
-                )
-        
-        st.subheader("Stop-Loss and Take-Profit Calculator")
-
-        trade_direction = st.selectbox(
-            "Trade Direction",
-            ["BUY", "SELL"],
-            key="risk_trade_direction"
-        )
-
-        stop_loss_percent = st.number_input(
-            "Stop-Loss Percentage",
-            min_value=0.1,
-            max_value=5.0,
-            value=0.5,
-            step=0.1,
-            key="risk_sl_percent"
-        )
-
-        take_profit_percent = st.number_input(
-            "Take-Profit Percentage",
-            min_value=0.1,
-            max_value=10.0,
-            value=1.0,
-            step=0.1,
-            key="risk_tp_percent"
-        )
-
-        if st.button(
-            "Calculate Stop-Loss and Take-Profit",
-            key="calculate_sl_tp"
-        ):
-            sltp_prices, sltp_error = get_historical_prices(
-                risk_preview_pair
+            risk_preview_pair = st.selectbox(
+                "Choose Forex Pair",
+                ["EUR/USD", "GBP/USD", "USD/JPY"],
+                key="risk_preview_pair"
             )
 
-            if not sltp_prices:
-                st.warning(
-                    f"Market data unavailable: {sltp_error}"
+            if st.button(
+                "Calculate Position Size",
+                key="calculate_risk_preview"
+            ):
+                preview_prices, preview_error = get_historical_prices(
+                    risk_preview_pair
                 )
-            else:
-                entry_price = float(sltp_prices[-1])
 
-                if trade_direction == "BUY":
-                    stop_price = entry_price * (
-                        1 - stop_loss_percent / 100
-                    )
-                    target_price = entry_price * (
-                        1 + take_profit_percent / 100
+                if not preview_prices:
+                    st.warning(
+                        f"Could not calculate position size: {preview_error}"
                     )
                 else:
-                    stop_price = entry_price * (
+                    preview_entry = float(preview_prices[-1])
+
+                    preview_stop = (
+                        preview_entry * 0.995
+                    )
+
+                    preview_stop_distance = abs(
+                        preview_entry - preview_stop
+                    )
+
+                    if risk_preview_pair.endswith("/JPY"):
+                        preview_risk_per_unit = (
+                            preview_stop_distance / preview_stop
+                        )
+                    else:
+                        preview_risk_per_unit = preview_stop_distance
+
+                    preview_units = int(
+                        demo_risk_limit / preview_risk_per_unit
+                    )
+
+                    st.metric(
+                        "Estimated Trade Units",
+                        f"{preview_units:,}"
+                    )
+                
+
+                    st.metric(
+                        "Maximum Risk",
+                        f"${demo_risk_limit:,.2f}"
+                    )
+
+                    st.metric(
+                        "Estimated Entry Price",
+                        f"{preview_entry:.5f}"
+                    )
+        
+            st.subheader("Stop-Loss and Take-Profit Calculator")
+
+            trade_direction = st.selectbox(
+                "Trade Direction",
+                ["BUY", "SELL"],
+                key="risk_trade_direction"
+            )
+
+            stop_loss_percent = st.number_input(
+                "Stop-Loss Percentage",
+                min_value=0.1,
+                max_value=5.0,
+                value=0.5,
+                step=0.1,
+                key="risk_sl_percent"
+            )
+
+            take_profit_percent = st.number_input(
+                "Take-Profit Percentage",
+                min_value=0.1,
+                max_value=10.0,
+                value=1.0,
+                step=0.1,
+                key="risk_tp_percent"
+            )
+
+            if st.button(
+                "Calculate Stop-Loss and Take-Profit",
+                key="calculate_sl_tp"
+            ):
+                sltp_prices, sltp_error = get_historical_prices(
+                    risk_preview_pair
+                )
+
+                if not sltp_prices:
+                    st.warning(
+                        f"Market data unavailable: {sltp_error}"
+                    )
+                else:
+                    entry_price = float(sltp_prices[-1])
+
+                    if trade_direction == "BUY":
+                        stop_price = entry_price * (
+                            1 - stop_loss_percent / 100
+                        )
+                        target_price = entry_price * (
+                            1 + take_profit_percent / 100
+                        )
+                    else:
+                        stop_price = entry_price * (
                         1 + stop_loss_percent / 100
-                    )
-                    target_price = entry_price * (
-                        1 - take_profit_percent / 100
+                        )
+                        target_price = entry_price * (
+                            1 - take_profit_percent / 100
+                        )
+
+                    stop_distance = abs(
+                        entry_price - stop_price
                     )
 
-                stop_distance = abs(
-                    entry_price - stop_price
-                )
+                    if risk_preview_pair.endswith("/JPY"):
+                        risk_per_unit = (
+                            stop_distance / stop_price
+                        )
+                    else:
+                        risk_per_unit = stop_distance
 
-                if risk_preview_pair.endswith("/JPY"):
-                    risk_per_unit = (
-                        stop_distance / stop_price
-                    )
-                else:
-                    risk_per_unit = stop_distance
+                    if risk_per_unit <= 0:
+                        st.error("Invalid stop-loss calculation.")
+                    else:
+                        estimated_units = int(
+                            demo_risk_limit / risk_per_unit
+                        )
 
-                if risk_per_unit <= 0:
-                    st.error("Invalid stop-loss calculation.")
-                else:
-                    estimated_units = int(
-                        demo_risk_limit / risk_per_unit
-                    )
-
-                    estimated_loss = (
-                        estimated_units * risk_per_unit
-                    )
+                        estimated_loss = (
+                            estimated_units * risk_per_unit
+                        )
 
                             
                     if risk_preview_pair.endswith("/JPY"):
@@ -1084,15 +1084,15 @@ else:
                             * abs(target_price - entry_price)
                         )
 
-                    st.metric(
-                        "Estimated Entry Price",
-                        f"{entry_price:.5f}"
-                    )
+                        st.metric(
+                            "Estimated Entry Price",
+                            f"{entry_price:.5f}"
+                        )
 
-                    st.metric(
-                        "Estimated Trade Units",
-                        f"{estimated_units:,}"
-                    )
+                        st.metric(
+                            "Estimated Trade Units",
+                            f"{estimated_units:,}"
+                        )
 
                     st.metric(
                         "Stop-Loss Price",
