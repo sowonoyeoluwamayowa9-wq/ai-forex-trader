@@ -3054,8 +3054,8 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
         if not account_id:
             raise ValueError("Please enter your Exness Account ID.")
         account_id = account_id.lstrip("#").strip()
-               st.write("Account ID length:", len(account_id))
-               st.write("Account ID contains digits only:", account_id.isdigit())
+            st.write("Account ID length:", len(account_id))
+            st.write("Account ID contains digits only:", account_id.isdigit())
         if not re.fullmatch(r"[1-9][0-9]*", account_id):
             raise ValueError("Invalid Exness account number.")
 
