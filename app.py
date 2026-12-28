@@ -2302,13 +2302,12 @@ else:
             st.subheader("Demo Trade History")
 
             try:
-               demo_history = supabase.table("demo_trades") \
+                demo_history = supabase.table("demo_trades") \
                     .select("*") \
                     .eq("user_id", user.id) \
                     .order("created_at", desc=True) \
                     .execute()
-
-            all_trades = demo_history.data or []
+                all_trades = demo_history.data or []
 
                 closed_trades = [
                     trade for trade in all_trades
