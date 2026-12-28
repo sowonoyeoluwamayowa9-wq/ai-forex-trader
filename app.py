@@ -2308,7 +2308,7 @@ else:
                     .order("created_at", desc=True) \
                     .execute()
 
-                all_trades = demo_history.data or []
+             all_trades = demo_history.data or []
 
                 closed_trades = [
                     trade for trade in all_trades
