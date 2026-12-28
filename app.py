@@ -2546,15 +2546,56 @@ else:
 
                     if support_requests:
                         for request in support_requests:
-                            with st.expander(
-                                request["subject"]
-                            ):
+                            with st.expander(request["subject"]):
                                 st.write("**Message:**")
                                 st.write(request["message"])
                                 st.write("**User ID:**")
                                 st.write(request["user_id"])
                                 st.write("**Submitted:**")
                                 st.write(request["created_at"])
+
+                                st.divider()
+                                st.write("**Admin Reply**")
+
+                                reply_text = st.text_area(
+                                    "Write your reply",
+                                    value=request.get("admin_reply") or "",
+                                    key=f"reply_{request['id']}"
+                                )
+
+                                if st.button(
+                                    "Send Reply",
+                                    key=f"send_reply_{request['id']}"
+                                ):
+                                    if not reply_text.strip():
+                                        st.warning("Please write a reply first.")
+                                    else:
+                                        try:
+                                            from datetime import datetime, timezone
+
+                                            supabase.table(
+                                                "support_messages"
+                                            ).update({
+                                                "admin_reply": reply_text.strip(),
+                                                "replied_at": datetime.now(
+                                                    timezone.utc
+                                                ).isoformat()
+                                            }).eq(
+                                                "id", request["id"]
+                                            ).execute()
+
+                                            st.success("Reply saved successfully!")
+                                            st.rerun()
+
+                                        except Exception as e:
+                                            st.error(
+                                                f"Could not save reply: {e}"
+                                            )
+                    else:
+                        st.info("No support messages yet.")
+
+                except Exception as e:
+                    st.error(f"Could not load support messages: {e}")
                     else:
                         st.info("No support messages yet.")
 
