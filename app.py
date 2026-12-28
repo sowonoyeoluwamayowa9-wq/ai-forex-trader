@@ -1640,166 +1640,166 @@ else:
                         key=f"exit_price_{trade['id']}"
                     )
 
-                if st.button(
-                    f"Close {trade['currency_pair']} Trade",
-                    key=f"close_trade_{trade['id']}"
-                ):
+                    if st.button(
+                        f"Close {trade['currency_pair']} Trade",
+                        key=f"close_trade_{trade['id']}"
+                    ):
 
-                    entry = float(trade["entry_price"])
-                    units = float(trade["trade_units"])
+                        entry = float(trade["entry_price"])
+                        units = float(trade["trade_units"])
 
-                    profit_loss = calculate_profit_loss_usd(
-                        trade["currency_pair"],
-                        trade["direction"],
-                        entry,
-                        exit_price,
-                        units
-                    )
-
-                    try:
-                        supabase.table("demo_trades").update({
-                            "exit_price": exit_price,
-                            "profit_loss": profit_loss,
-                            "status": "CLOSED",
-                            "closed_at": get_lagos_now().isoformat()
-                        }).eq(
-                            "id", trade["id"]
-                        ).eq(
-                            "user_id", user.id
-                        ).eq(
-                            "status", "OPEN"
-                        ).execute()
-
-                        st.success(
-                            f"Trade closed. Profit/Loss: ${profit_loss:.2f}"
+                        profit_loss = calculate_profit_loss_usd(
+                            trade["currency_pair"],
+                            trade["direction"],
+                            entry,
+                            exit_price,
+                            units
                         )
 
-                        st.rerun()
+                        try:
+                            supabase.table("demo_trades").update({
+                                "exit_price": exit_price,
+                                "profit_loss": profit_loss,
+                                "status": "CLOSED",
+                                "closed_at": get_lagos_now().isoformat()
+                            }).eq(
+                                "id", trade["id"]
+                            ).eq(
+                                "user_id", user.id
+                            ).eq(
+                                "status", "OPEN"
+                            ).execute()
 
-                    except Exception as e:
-                        st.error(f"Could not close trade: {e}")
+                            st.success(
+                                f"Trade closed. Profit/Loss: ${profit_loss:.2f}"
+                            )
 
-        else:
-            st.info("You do not have any open demo trades.")
+                            st.rerun()
+
+                        except Exception as e:
+                            st.error(f"Could not close trade: {e}")
+
+            else:
+                st.info("You do not have any open demo trades.")
             
 
-        pairs = [
-            ("EUR", "USD"),
-            ("GBP", "USD"),
-            ("USD", "JPY")
-        ]
+            pairs = [
+                ("EUR", "USD"),
+                ("GBP", "USD"),
+                ("USD", "JPY")
+             ]
 
-        for base, quote in pairs:
-            rate = get_forex_rate(base, quote)
+            for base, quote in pairs:
+                rate = get_forex_rate(base, quote)
 
-            if rate is not None:
-                st.metric(f"{base}/{quote}", f"{rate:.5f}")
-            else:
-                st.warning(f"Could not load {base}/{quote}")
+                if rate is not None:
+                    st.metric(f"{base}/{quote}", f"{rate:.5f}")
+                else:
+                    st.warning(f"Could not load {base}/{quote}")
 
-        st.divider()
+            st.divider()
 
-        st.subheader("🤖 AI Trading Signals")
+            st.subheader("🤖 AI Trading Signals")
 
-        st.info("Demo analysis only — no real trades are placed.")
+            st.info("Demo analysis only — no real trades are placed.")
         
        
-        st.subheader("Risk Management Calculator")
+            st.subheader("Risk Management Calculator")
 
-        account_balance = float(demo_balance)
+            account_balance = float(demo_balance)
 
-        st.metric(
-            "Demo Account Balance",
-            f"${account_balance:,.2f}"
-        )
+            st.metric(
+                "Demo Account Balance",
+                f"${account_balance:,.2f}"
+            )
 
-        risk_percent = st.slider(
-            "Risk per Trade (%)",
-            min_value=0.5,
-            max_value=5.0,
-            value=1.0,
-            step=0.5
-        )
+            risk_percent = st.slider(
+                "Risk per Trade (%)",
+                min_value=0.5,
+                max_value=5.0,
+                value=1.0,
+                step=0.5
+            )
 
-        reward_ratio = st.selectbox(
-            "Risk to Reward Ratio",
-            ["1:1", "1:2", "1:3"]
-        )
+            reward_ratio = st.selectbox(
+                "Risk to Reward Ratio",
+                ["1:1", "1:2", "1:3"]
+            )
 
-        risk_amount = account_balance * risk_percent / 100
-        if risk_percent > 2:
-            st.warning("High risk! You are risking more than 2% of your account.")
-        else:
-            st.success("Your selected risk is within the 2% limit.")
-        reward_multiple = int(reward_ratio.split(":")[1])
+            risk_amount = account_balance * risk_percent / 100
+            if risk_percent > 2:
+                st.warning("High risk! You are risking more than 2% of your account.")
+            else:
+                st.success("Your selected risk is within the 2% limit.")
+            reward_multiple = int(reward_ratio.split(":")[1])
 
-        profit_target = risk_amount * reward_multiple
+            profit_target = risk_amount * reward_multiple
 
-        st.metric("Maximum Demo Risk", f"${risk_amount:.2f}")
+            st.metric("Maximum Demo Risk", f"${risk_amount:.2f}")
 
-        st.metric("Potential Profit Target", f"${profit_target:.2f}")
+            st.metric("Potential Profit Target", f"${profit_target:.2f}")
         
         
-        st.subheader("Stop-Loss and Take-Profit Calculator")
+            st.subheader("Stop-Loss and Take-Profit Calculator")
 
-        trade_direction = st.selectbox(
-            "Trade Direction",
-            ["BUY", "SELL"]
-        )
+            trade_direction = st.selectbox(
+                "Trade Direction",
+                ["BUY", "SELL"]
+            )
 
-        entry_price = st.number_input(
-            "Entry Price",
-            min_value=0.00001,
-            value=1.10000,
-            format="%.5f"
-        )
+            entry_price = st.number_input(
+                "Entry Price",
+                min_value=0.00001,
+                value=1.10000,
+                format="%.5f"
+            )
 
-        stop_loss = st.number_input(
-            "Stop-Loss Price",
-            min_value=0.00001,
-            value=1.09500,
-            format="%.5f"
-        )
+            stop_loss = st.number_input(
+                "Stop-Loss Price",
+                min_value=0.00001,
+                value=1.09500,
+                format="%.5f"
+            )
 
-        target_ratio = st.selectbox(
-            "Target Risk-to-Reward",
-            ["1:1", "1:2", "1:3"]
-        )
+            target_ratio = st.selectbox(
+                "Target Risk-to-Reward",
+                ["1:1", "1:2", "1:3"]
+            )
 
-        reward_multiple = int(target_ratio.split(":")[1])
+            reward_multiple = int(target_ratio.split(":")[1])
 
-        if trade_direction == "BUY" and stop_loss < entry_price:
-            risk_distance = entry_price - stop_loss
-            take_profit = entry_price + (risk_distance * reward_multiple)
+            if trade_direction == "BUY" and stop_loss < entry_price:
+                risk_distance = entry_price - stop_loss
+                take_profit = entry_price + (risk_distance * reward_multiple)
 
-            st.metric("Stop-Loss", f"{stop_loss:.5f}")
-            st.metric("Take-Profit", f"{take_profit:.5f}")
+                st.metric("Stop-Loss", f"{stop_loss:.5f}")
+                st.metric("Take-Profit", f"{take_profit:.5f}")
 
-        elif trade_direction == "SELL" and stop_loss > entry_price:
-            risk_distance = stop_loss - entry_price
-            take_profit = entry_price - (risk_distance * reward_multiple)
+            elif trade_direction == "SELL" and stop_loss > entry_price:
+                risk_distance = stop_loss - entry_price
+                take_profit = entry_price - (risk_distance * reward_multiple)
 
-            st.metric("Stop-Loss", f"{stop_loss:.5f}")
-            st.metric("Take-Profit", f"{take_profit:.5f}")
+                st.metric("Stop-Loss", f"{stop_loss:.5f}")
+                st.metric("Take-Profit", f"{take_profit:.5f}")
 
-        else:
-            st.warning("Your stop-loss price is on the wrong side of your entry price.")
+            else:
+                st.warning("Your stop-loss price is on the wrong side of your entry price.")
             
-        st.subheader("Position Size Calculator")
+            st.subheader("Position Size Calculator")
 
-        st.info("This calculator assumes your account balance is in USD and uses EUR/USD or GBP/USD.")
+            st.info("This calculator assumes your account balance is in USD and uses EUR/USD or GBP/USD.")
 
-        position_pair = st.selectbox(
-            "Currency Pair for Position Size",
-            ["EUR/USD", "GBP/USD"]
-        )
+            position_pair = st.selectbox(
+                "Currency Pair for Position Size",
+                ["EUR/USD", "GBP/USD"]
+            )
 
-        position_entry = st.number_input(
-            "Position Entry Price",
-            min_value=0.00001,
-            value=1.10000,
-            format="%.5f"
-        )
+            position_entry = st.number_input(
+                "Position Entry Price",
+                min_value=0.00001,
+                value=1.10000,
+                format="%.5f"
+            )
 
         position_stop = st.number_input(
             "Position Stop-Loss Price",
