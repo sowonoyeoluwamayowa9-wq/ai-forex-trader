@@ -1801,469 +1801,469 @@ else:
                 format="%.5f"
             )
 
-        position_stop = st.number_input(
-            "Position Stop-Loss Price",
-            min_value=0.00001,
-            value=1.09500,
-            format="%.5f"
-        )
-
-        position_max_risk = demo_balance * 0.01
-
-        position_risk_input = st.number_input(
-            "Amount to Risk ($)",
-            min_value=0.01,
-            value=10.0
-        )
-
-        position_risk = min(
-            position_risk_input,
-            position_max_risk
-        )
-
-        if position_risk_input > position_max_risk:
-            st.warning(
-                f"Risk reduced to your 1% maximum: "
-                f"${position_max_risk:.2f}"
+            position_stop = st.number_input(
+                "Position Stop-Loss Price",
+                min_value=0.00001,
+                value=1.09500,
+                format="%.5f"
             )
 
-        st.info(
-            f"Maximum permitted risk: ${position_max_risk:.2f}"
-        )
+            position_max_risk = demo_balance * 0.01
 
-        stop_distance = abs(position_entry - position_stop)
+            position_risk_input = st.number_input(
+                "Amount to Risk ($)",
+                min_value=0.01,
+                value=10.0
+            )
 
-        if stop_distance > 0:
-            position_units = position_risk / stop_distance
-            lot_size = position_units / 100000
+            position_risk = min(
+                position_risk_input,
+                position_max_risk
+            )
 
-            st.metric("Position Size (Units)", f"{position_units:,.0f}")
-            st.metric("Estimated Lot Size", f"{lot_size:.4f}")
+            if position_risk_input > position_max_risk:
+                st.warning(
+                    f"Risk reduced to your 1% maximum: "
+                    f"${position_max_risk:.2f}"
+                )
 
-        else:
-            st.warning("Entry price and stop-loss must be different.")
+            st.info(
+                f"Maximum permitted risk: ${position_max_risk:.2f}"
+            )
+
+            stop_distance = abs(position_entry - position_stop)
+
+            if stop_distance > 0:
+                position_units = position_risk / stop_distance
+                lot_size = position_units / 100000
+
+                st.metric("Position Size (Units)", f"{position_units:,.0f}")
+                st.metric("Estimated Lot Size", f"{lot_size:.4f}")
+
+            else:
+                 st.warning("Entry price and stop-loss must be different.")
         
-        st.subheader("Automatic Demo Analysis")
+            st.subheader("Automatic Demo Analysis")
             
         
-        if st.button("Analyse All Markets"):
+            if st.button("Analyse All Markets"):
 
-            pairs = ["EUR/USD", "GBP/USD", "USD/JPY"]
-            auto_demo_trading = False
-            auto_trade_score_limit = 80
-            auto_trade_units = 1000
-            for pair in pairs:
+                pairs = ["EUR/USD", "GBP/USD", "USD/JPY"]
+                auto_demo_trading = False
+                auto_trade_score_limit = 80
+                auto_trade_units = 1000
+                for pair in pairs:
 
-                prices, error = get_historical_prices(pair)
+                    prices, error = get_historical_prices(pair)
 
-                st.write(f"### {pair}")
+                    st.write(f"### {pair}")
 
-                if error:
-                    st.error(f"Could not analyse {pair}: {error}")
+                    if error:
+                        st.error(f"Could not analyse {pair}: {error}")
 
-                else:
-                    signal, reason, confidence, trend = analyse_market(prices)
-                    analysis_col1, analysis_col2 = st.columns(2)
+                    else:
+                        signal, reason, confidence, trend = analyse_market(prices)
+                        analysis_col1, analysis_col2 = st.columns(2)
 
-                    with analysis_col1:
-                        st.metric("Trade Confidence", f"{confidence}%")
+                        with analysis_col1:
+                            st.metric("Trade Confidence", f"{confidence}%")
 
-                    with analysis_col2:
-                        st.metric("Market Trend", trend)
-                    trade_score = 0
+                        with analysis_col2:
+                            st.metric("Market Trend", trend)
+                        trade_score = 0
 
-                    if signal == "BUY" and trend == "UPTREND":
-                        trade_score += 40
+                        if signal == "BUY" and trend == "UPTREND":
+                            trade_score += 40
 
-                    elif signal == "SELL" and trend == "DOWNTREND":
-                        trade_score += 40
+                        elif signal == "SELL" and trend == "DOWNTREND":
+                            trade_score += 40
 
-                    if confidence >= 70:
-                        trade_score += 30
+                        if confidence >= 70:
+                            trade_score += 30
 
-                    elif confidence >= 50:
-                        trade_score += 20
+                        elif confidence >= 50:
+                            trade_score += 20
 
-                    if trend in ["UPTREND", "DOWNTREND"]:
-                        trade_score += 30
+                        if trend in ["UPTREND", "DOWNTREND"]:
+                            trade_score += 30
 
-                    st.metric("AI Trade Score", f"{trade_score}/100")
+                        st.metric("AI Trade Score", f"{trade_score}/100")
                    
-                    # Check daily loss limit
-                    loss_check = supabase.table("demo_trades") \
-                        .select("profit_loss, closed_at") \
-                        .eq("user_id", user.id) \
-                        .eq("status", "CLOSED") \
-                        .execute()
+                        # Check daily loss limit
+                        loss_check = supabase.table("demo_trades") \
+                            .select("profit_loss, closed_at") \
+                            .eq("user_id", user.id) \
+                            .eq("status", "CLOSED") \
+                            .execute()
 
-                    check_date = get_lagos_date()
+                        check_date = get_lagos_date()
 
-                    daily_closed = []
+                        daily_closed = []
 
-                    for trade in (loss_check.data or []):
-                        closed_at = trade.get("closed_at")
+                        for trade in (loss_check.data or []):
+                            closed_at = trade.get("closed_at")
 
-                        if not closed_at:
-                            continue
+                            if not closed_at:
+                                continue
 
-                        closed_dt = datetime.fromisoformat(
-                            closed_at.replace("Z", "+00:00")
-                        )
-
-                        if closed_dt.tzinfo is None:
-                            closed_dt = closed_dt.replace(
-                                tzinfo=ZoneInfo("Africa/Lagos")
+                            closed_dt = datetime.fromisoformat(
+                                closed_at.replace("Z", "+00:00")
                             )
 
-                        closed_dt = closed_dt.astimezone(
-                            ZoneInfo("Africa/Lagos")
+                            if closed_dt.tzinfo is None:
+                                closed_dt = closed_dt.replace(
+                                    tzinfo=ZoneInfo("Africa/Lagos")
+                                )
+
+                            closed_dt = closed_dt.astimezone(
+                                ZoneInfo("Africa/Lagos")
+                            )
+
+                            if closed_dt.date() == check_date:
+                                daily_closed.append(trade)
+
+                        closed_loss_total = sum(
+                            float(trade.get("profit_loss") or 0)
+                            for trade in daily_closed
                         )
 
-                        if closed_dt.date() == check_date:
-                            daily_closed.append(trade)
+                        open_trade_profit_loss = 0.0
+                        open_loss_data_available = True
 
-                    closed_loss_total = sum(
-                        float(trade.get("profit_loss") or 0)
-                        for trade in daily_closed
-                    )
+                        current_open_trades = supabase.table("demo_trades") \
+                            .select("currency_pair, direction, entry_price, trade_units, created_at") \
+                            .eq("user_id", user.id) \
+                            .eq("status", "OPEN") \
+                            .execute()
 
-                    open_trade_profit_loss = 0.0
-                    open_loss_data_available = True
-
-                    current_open_trades = supabase.table("demo_trades") \
-                        .select("currency_pair, direction, entry_price, trade_units, created_at") \
-                        .eq("user_id", user.id) \
-                        .eq("status", "OPEN") \
-                        .execute()
-
-                    for open_trade in (current_open_trades.data or []):
+                        for open_trade in (current_open_trades.data or []):
                         
 
-                        live_prices, live_error = get_historical_prices(
-                            open_trade["currency_pair"]
+                            live_prices, live_error = get_historical_prices(
+                                open_trade["currency_pair"]
+                            )
+
+                            if live_error or not live_prices:
+                                open_loss_data_available = False
+                                continue
+
+                            current_price = float(live_prices[-1])
+                            entry = float(open_trade["entry_price"])
+                            units = float(open_trade["trade_units"])
+
+                            open_trade_profit_loss += calculate_profit_loss_usd(
+                                open_trade["currency_pair"],
+                                open_trade["direction"],
+                                entry,
+                                current_price,
+                                units
+                            )
+
+                        daily_loss_total = (
+                            closed_loss_total + open_trade_profit_loss
                         )
-
-                        if live_error or not live_prices:
-                            open_loss_data_available = False
-                            continue
-
-                        current_price = float(live_prices[-1])
-                        entry = float(open_trade["entry_price"])
-                        units = float(open_trade["trade_units"])
-
-                        open_trade_profit_loss += calculate_profit_loss_usd(
-                            open_trade["currency_pair"],
-                            open_trade["direction"],
-                            entry,
-                            current_price,
-                            units
-                        )
-
-                    daily_loss_total = (
-                        closed_loss_total + open_trade_profit_loss
-                    )
 
                     
-                    # Calculate the 5% daily loss limit
-                    daily_risk_snapshot = supabase.table(
-                        "demo_daily_snapshots"
-                    ).select("starting_equity").eq(
-                        "user_id", user.id
-                    ).eq(
-                        "snapshot_date", check_date.isoformat()
-                    ).limit(1).execute()
-
-                    daily_starting_equity = 0.0
-
-                    if daily_risk_snapshot.data:
-                        daily_starting_equity = float(
-                            daily_risk_snapshot.data[0]["starting_equity"] or 0
-                        )
-
-                    daily_loss_limit = daily_starting_equity * 0.05
-
-                    # Check whether trading is already locked today
-                    daily_lock_check = supabase.table(
-                        "daily_trading_locks"
-                    ).select("user_id").eq(
-                        "user_id", user.id
-                    ).eq(
-                        "lock_date", check_date.isoformat()
-                    ).execute()
-
-                    daily_trading_locked = bool(
-                        daily_lock_check.data
-                    )
-
-                    if (
-                        open_loss_data_available
-                        and daily_starting_equity > 0
-                        and daily_loss_total <= -daily_loss_limit
-                        and not daily_trading_locked
-                    ):
-                        supabase.table("daily_trading_locks").insert({
-                            "user_id": user.id,
-                            "lock_date": check_date.isoformat()
-                        }).execute()
-
-                        daily_trading_locked = True
-
-                    if daily_trading_locked:
-                        st.error(
-                            "DAILY TRADING SHUTDOWN ACTIVE: "
-                            "Your 5% daily loss limit has been reached. "
-                            "New demo trades are locked until tomorrow."
-                        )
-
-
-                    # Keep trying to close trades while locked
-                    if daily_trading_locked:
-                        emergency_trades = supabase.table(
-                            "demo_trades"
-                        ).select("*").eq(
+                        # Calculate the 5% daily loss limit
+                        daily_risk_snapshot = supabase.table(
+                            "demo_daily_snapshots"
+                        ).select("starting_equity").eq(
                             "user_id", user.id
                         ).eq(
-                            "status", "OPEN"
+                            "snapshot_date", check_date.isoformat()
+                        ).limit(1).execute()
+
+                        daily_starting_equity = 0.0
+
+                        if daily_risk_snapshot.data:
+                            daily_starting_equity = float(
+                                daily_risk_snapshot.data[0]["starting_equity"] or 0
+                            )
+
+                        daily_loss_limit = daily_starting_equity * 0.05
+
+                        # Check whether trading is already locked today
+                        daily_lock_check = supabase.table(
+                            "daily_trading_locks"
+                        ).select("user_id").eq(
+                            "user_id", user.id
+                        ).eq(
+                            "lock_date", check_date.isoformat()
                         ).execute()
 
-                        for emergency_trade in (emergency_trades.data or []):
-                            try:
-                                emergency_prices, emergency_error = get_historical_prices(
-                                    emergency_trade["currency_pair"]
-                                )
-
-                                if emergency_error or not emergency_prices:
-                                    st.warning(
-                                        f"Could not close {emergency_trade['currency_pair']}. "
-                                        "Market price unavailable."
-                                    )
-                                    continue
-
-                                emergency_price = float(emergency_prices[-1])
-                                emergency_entry = float(emergency_trade["entry_price"])
-                                emergency_units = float(emergency_trade["trade_units"])
-
-                                emergency_pl = calculate_profit_loss_usd(
-                                    emergency_trade["currency_pair"],
-                                    emergency_trade["direction"],
-                                    emergency_entry,
-                                    emergency_price,
-                                    emergency_units
-                                )
-
-                                supabase.table("demo_trades").update({
-                                    "exit_price": emergency_price,
-                                    "profit_loss": emergency_pl,
-                                    "status": "CLOSED",
-                                    "closed_at": get_lagos_now().isoformat()
-                                }).eq(
-                                    "id", emergency_trade["id"]
-                                ).eq(
-                                    "user_id", user.id
-                                ).eq(
-                                    "status", "OPEN"
-                                ).execute()
-                            except Exception as e:
-                                st.error(
-                                    f"Emergency closing error: {e}"
-                                )
-
-                    if not open_loss_data_available:
-                        st.warning(
-                            "Cannot verify losses on open trades. "
-                            "Automatic demo entries are paused until market data is available."
+                        daily_trading_locked = bool(
+                            daily_lock_check.data
                         )
-                    elif daily_starting_equity <= 0:
-                        st.error(
-                            "Daily starting demo equity is unavailable. "
-                            "Automatic demo entries are paused."
-                        )
-                    elif daily_loss_total <= -daily_loss_limit:
-                        st.error(
-                            f"Daily loss limit reached (5% = ${daily_loss_limit:,.2f}). "
-                            "Automatic demo entries are paused."
-                        )
-                    # Calculate current demo balance for risk sizing
-                    risk_closed_trades = supabase.table(
-                        "demo_trades"
-                    ).select("profit_loss").eq(
-                        "user_id", user.id
-                    ).eq(
-                        "status", "CLOSED"
-                    ).execute()
 
-                    risk_total_profit = sum(
-                        float(item.get("profit_loss") or 0)
-                        for item in (risk_closed_trades.data or [])
-                    )
+                        if (
+                            open_loss_data_available
+                            and daily_starting_equity > 0
+                            and daily_loss_total <= -daily_loss_limit
+                            and not daily_trading_locked
+                        ):
+                            supabase.table("daily_trading_locks").insert({
+                                "user_id": user.id,
+                                "lock_date": check_date.isoformat()
+                            }).execute()
 
-                    risk_demo_balance = 1000.0 + risk_total_profit
+                            daily_trading_locked = True
 
-                    # Maximum risk: 1% of demo balance
-                    if risk_demo_balance <= 0:
-                        risk_amount = 0.0
-                        st.error(
-                            "Demo balance is zero or negative. "
-                            "Automatic demo entries are disabled."
-                        )
-                    else:
-                        risk_amount = risk_demo_balance * 0.01       
-                    # Automatic Demo Trade Execution
-                    
-                    if (
-                        False
-                        and open_loss_data_available
-                        and not daily_trading_locked
-                        and daily_starting_equity > 0
-                        and daily_loss_total > -daily_loss_limit
-                        and risk_amount > 0
-                        and trade_score >= 80
-                        and signal in ["BUY", "SELL"]
-                        and trend in ["UPTREND", "DOWNTREND"]
-                    ):
-                        try:
-                            latest_price = float(prices[-1])
+                        if daily_trading_locked:
+                            st.error(
+                                "DAILY TRADING SHUTDOWN ACTIVE: "
+                                "Your 5% daily loss limit has been reached. "
+                                "New demo trades are locked until tomorrow."
+                            )
 
-                            existing_trade = supabase.table("demo_trades") \
-                                .select("id") \
-                                .eq("user_id", user.id) \
-                                .eq("currency_pair", pair) \
-                                .eq("status", "OPEN") \
-                                .execute()
 
-                            open_positions_result = supabase.table(
+                        # Keep trying to close trades while locked
+                        if daily_trading_locked:
+                            emergency_trades = supabase.table(
                                 "demo_trades"
-                            ).select("id").eq(
+                            ).select("*").eq(
                                 "user_id", user.id
                             ).eq(
                                 "status", "OPEN"
                             ).execute()
 
-                            total_open_positions = len(
-                                open_positions_result.data or []
+                            for emergency_trade in (emergency_trades.data or []):
+                                try:
+                                    emergency_prices, emergency_error = get_historical_prices(
+                                        emergency_trade["currency_pair"]
+                                    )
+
+                                    if emergency_error or not emergency_prices:
+                                        st.warning(
+                                            f"Could not close {emergency_trade['currency_pair']}. "
+                                            "Market price unavailable."
+                                        )
+                                        continue
+
+                                    emergency_price = float(emergency_prices[-1])
+                                    emergency_entry = float(emergency_trade["entry_price"])
+                                    emergency_units = float(emergency_trade["trade_units"])
+
+                                    emergency_pl = calculate_profit_loss_usd(
+                                        emergency_trade["currency_pair"],
+                                        emergency_trade["direction"],
+                                        emergency_entry,
+                                        emergency_price,
+                                        emergency_units
+                                    )
+
+                                    supabase.table("demo_trades").update({
+                                        "exit_price": emergency_price,
+                                        "profit_loss": emergency_pl,
+                                        "status": "CLOSED",
+                                        "closed_at": get_lagos_now().isoformat()
+                                    }).eq(
+                                        "id", emergency_trade["id"]
+                                    ).eq(
+                                        "user_id", user.id
+                                    ).eq(
+                                        "status", "OPEN"
+                                    ).execute()
+                                except Exception as e:
+                                    st.error(
+                                        f"Emergency closing error: {e}"
+                                    )
+
+                        if not open_loss_data_available:
+                            st.warning(
+                                "Cannot verify losses on open trades. "
+                                "Automatic demo entries are paused until market data is available."
                             )
+                        elif daily_starting_equity <= 0:
+                            st.error(
+                                "Daily starting demo equity is unavailable. "
+                                "Automatic demo entries are paused."
+                            )
+                        elif daily_loss_total <= -daily_loss_limit:
+                            st.error(
+                                f"Daily loss limit reached (5% = ${daily_loss_limit:,.2f}). "
+                                "Automatic demo entries are paused."
+                            )
+                        # Calculate current demo balance for risk sizing
+                        risk_closed_trades = supabase.table(
+                            "demo_trades"
+                        ).select("profit_loss").eq(
+                            "user_id", user.id
+                        ).eq(
+                            "status", "CLOSED"
+                        ).execute()
 
-                            if total_open_positions >= 3:
-                                st.warning(
-                                    "Maximum of 3 open demo positions reached. "
-                                    "No additional demo trade will be opened."
+                        risk_total_profit = sum(
+                            float(item.get("profit_loss") or 0)
+                            for item in (risk_closed_trades.data or [])
+                        )
+
+                        risk_demo_balance = 1000.0 + risk_total_profit
+
+                        # Maximum risk: 1% of demo balance
+                        if risk_demo_balance <= 0:
+                            risk_amount = 0.0
+                            st.error(
+                                "Demo balance is zero or negative. "
+                                "Automatic demo entries are disabled."
+                            )
+                        else:
+                            risk_amount = risk_demo_balance * 0.01       
+                        # Automatic Demo Trade Execution
+                    
+                        if (
+                            False
+                            and open_loss_data_available
+                            and not daily_trading_locked
+                            and daily_starting_equity > 0
+                            and daily_loss_total > -daily_loss_limit
+                            and risk_amount > 0
+                            and trade_score >= 80
+                            and signal in ["BUY", "SELL"]
+                            and trend in ["UPTREND", "DOWNTREND"]
+                        ):
+                            try:
+                                latest_price = float(prices[-1])
+
+                                existing_trade = supabase.table("demo_trades") \
+                                    .select("id") \
+                                    .eq("user_id", user.id) \
+                                    .eq("currency_pair", pair) \
+                                    .eq("status", "OPEN") \
+                                    .execute()
+
+                                open_positions_result = supabase.table(
+                                    "demo_trades"
+                                ).select("id").eq(
+                                    "user_id", user.id
+                                ).eq(
+                                    "status", "OPEN"
+                                ).execute()
+
+                                total_open_positions = len(
+                                    open_positions_result.data or []
                                 )
 
-                            elif existing_trade.data:
-                                st.info(
-                                    f"An open demo trade already exists for {pair}."
-                                )
-
-
-                            else:
-                                stop_loss_price = (
-                                    latest_price * 0.995
-                                    if signal == "BUY"
-                                    else latest_price * 1.005
-                                )
-
-                                take_profit_price = (
-                                    latest_price * 1.010
-                                    if signal == "BUY"
-                                    else latest_price * 0.990
-                                )
-
-                                stop_distance = abs(
-                                    latest_price - stop_loss_price
-                                )
-
-                                if pair.endswith("/JPY"):
-                                    risk_per_unit = (
-                                        stop_distance / stop_loss_price
+                                if total_open_positions >= 3:
+                                    st.warning(
+                                        "Maximum of 3 open demo positions reached. "
+                                        "No additional demo trade will be opened."
                                     )
+
+                                elif existing_trade.data:
+                                    st.info(
+                                        f"An open demo trade already exists for {pair}."
+                                    )
+
+
                                 else:
-                                    risk_per_unit = stop_distance
-
-                                if risk_per_unit <= 0 or risk_amount <= 0:
-                                    raise ValueError(
-                                        "Invalid risk or stop-loss calculation."
+                                    stop_loss_price = (
+                                        latest_price * 0.995
+                                        if signal == "BUY"
+                                        else latest_price * 1.005
                                     )
 
-                                calculated_units = int(
-                                    risk_amount / risk_per_unit
-                                )
-
-                                if calculated_units < 1:
-                                    raise ValueError(
-                                        "Calculated trade size is too small."
+                                    take_profit_price = (
+                                        latest_price * 1.010
+                                        if signal == "BUY"
+                                        else latest_price * 0.990
                                     )
-                                supabase.table("demo_trades").insert({
-                                    "user_id": user.id,
-                                    "currency_pair": pair,
-                                    "direction": signal,
-                                    "entry_price": latest_price,
-                                    "trade_units": calculated_units,
-                                    "stop_loss": stop_loss_price,
-                                    "take_profit": take_profit_price,
-                                    "status": "OPEN"
-                                }).execute()
 
-                                st.success(
-                                    f"Automatic demo {signal} trade opened for {pair} "
-                                    f"at {latest_price}!"
+                                    stop_distance = abs(
+                                        latest_price - stop_loss_price
+                                    )
+
+                                    if pair.endswith("/JPY"):
+                                        risk_per_unit = (
+                                            stop_distance / stop_loss_price
+                                        )
+                                    else:
+                                        risk_per_unit = stop_distance
+
+                                    if risk_per_unit <= 0 or risk_amount <= 0:
+                                        raise ValueError(
+                                            "Invalid risk or stop-loss calculation."
+                                        )
+
+                                    calculated_units = int(
+                                        risk_amount / risk_per_unit
+                                    )
+
+                                    if calculated_units < 1:
+                                        raise ValueError(
+                                            "Calculated trade size is too small."
+                                        )
+                                    supabase.table("demo_trades").insert({
+                                        "user_id": user.id,
+                                        "currency_pair": pair,
+                                        "direction": signal,
+                                        "entry_price": latest_price,
+                                        "trade_units": calculated_units,
+                                        "stop_loss": stop_loss_price,
+                                        "take_profit": take_profit_price,
+                                        "status": "OPEN"
+                                    }).execute()
+
+                                    st.success(
+                                        f"Automatic demo {signal} trade opened for {pair} "
+                                        f"at {latest_price}!"
+                                    )
+
+                            except Exception as e:
+                                st.error(
+                                    f"Automatic demo trade error for {pair}: {e}"
                                 )
+                        if trade_score >= 80 and signal == "BUY":
+                            st.success("🚨 AI ALERT: Strong BUY opportunity detected!")
+
+                        elif trade_score >= 80 and signal == "SELL":
+                              st.error("🚨 AI ALERT: Strong SELL opportunity detected!")
+
+                        elif trade_score < 60:
+                            st.warning("⚠️ AI ALERT: Weak trading setup. Be patient.")
+
+                        else:
+                            st.info("ℹ️ AI ALERT: Moderate trading setup.")
+                        if trade_score >= 80:
+                            st.success("Strong Trading Setup")
+
+                        elif trade_score >= 60:
+                            st.info("Moderate Trading Setup")
+
+                        else:
+                            st.warning("Weak Trading Setup")
+                        if signal == "BUY" and trend == "UPTREND" and confidence >= 70:
+                            st.success("AI Recommendation: Strong BUY setup for demo testing.")
+
+                        elif signal == "SELL" and trend == "DOWNTREND" and confidence >= 70:
+                            st.error("AI Recommendation: Strong SELL setup for demo testing.")
+
+                        elif signal == "HOLD":
+                            st.warning("AI Recommendation: Wait. No clear trading opportunity.")
+
+                        else:
+                            st.info("AI Recommendation: Weak setup. Wait for better market conditions.")
+                        st.info(f"Analysis: {reason}")
+
+                        if signal == "BUY":
+                            st.success(f"{pair}: BUY")
+
+                        elif signal == "SELL":
+                            st.error(f"{pair}: SELL")
+
+                        else:
+                            st.warning(f"{pair}: HOLD")
+
+                        try:
+                            supabase.table("trading_history").insert({
+                                "user_id": user.id,
+                                "currency_pair": pair,
+                                "signal": signal
+                            }).execute()
+
+                            st.success("Signal saved to trading history!")
 
                         except Exception as e:
-                            st.error(
-                                f"Automatic demo trade error for {pair}: {e}"
-                            )
-                    if trade_score >= 80 and signal == "BUY":
-                        st.success("🚨 AI ALERT: Strong BUY opportunity detected!")
-
-                    elif trade_score >= 80 and signal == "SELL":
-                          st.error("🚨 AI ALERT: Strong SELL opportunity detected!")
-
-                    elif trade_score < 60:
-                        st.warning("⚠️ AI ALERT: Weak trading setup. Be patient.")
-
-                    else:
-                        st.info("ℹ️ AI ALERT: Moderate trading setup.")
-                    if trade_score >= 80:
-                        st.success("Strong Trading Setup")
-
-                    elif trade_score >= 60:
-                        st.info("Moderate Trading Setup")
-
-                    else:
-                        st.warning("Weak Trading Setup")
-                    if signal == "BUY" and trend == "UPTREND" and confidence >= 70:
-                        st.success("AI Recommendation: Strong BUY setup for demo testing.")
-
-                    elif signal == "SELL" and trend == "DOWNTREND" and confidence >= 70:
-                        st.error("AI Recommendation: Strong SELL setup for demo testing.")
-
-                    elif signal == "HOLD":
-                        st.warning("AI Recommendation: Wait. No clear trading opportunity.")
-
-                    else:
-                        st.info("AI Recommendation: Weak setup. Wait for better market conditions.")
-                    st.info(f"Analysis: {reason}")
-
-                    if signal == "BUY":
-                        st.success(f"{pair}: BUY")
-
-                    elif signal == "SELL":
-                        st.error(f"{pair}: SELL")
-
-                    else:
-                        st.warning(f"{pair}: HOLD")
-
-                    try:
-                        supabase.table("trading_history").insert({
-                            "user_id": user.id,
-                            "currency_pair": pair,
-                            "signal": signal
-                        }).execute()
-
-                        st.success("Signal saved to trading history!")
-
-                    except Exception as e:
-                        st.error(f"Could not save signal: {e}")
+                            st.error(f"Could not save signal: {e}")
                         
         st.subheader("Your Trading History")
 
