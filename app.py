@@ -493,6 +493,12 @@ else:
             "id": user.id
         }).execute()
 
+        profile_result = supabase.table("profiles").select(
+            "role"
+        ).eq("id", user.id).single().execute()
+
+        user_role = profile_result.data["role"]
+
         st.success("Welcome, " + user.email)
         # Main navigation
         st.sidebar.title("AI Forex Trader")
