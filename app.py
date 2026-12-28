@@ -3037,6 +3037,20 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
         account_id = str(
             st.session_state.get("user_exness_account_id", "")
         ).strip()
+
+        if not account_id:
+            saved_credentials = supabase.table(
+                "user_exness_credentials"
+            ).select(
+                "account_id"
+            ).eq(
+                "user_id", user.id
+            ).limit(1).execute()
+
+            if saved_credentials.data:
+                account_id = str(
+                    saved_credentials.data[0]["account_id"]
+                )
         if not account_id:
             raise ValueError("Please enter your Exness Account ID.")
         account_id = account_id.lstrip("#").strip()
