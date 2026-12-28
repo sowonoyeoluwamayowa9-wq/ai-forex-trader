@@ -2549,7 +2549,7 @@ else:
                             with st.expander(request["subject"]):
                              if request.get("admin_reply"):
                                 st.success("Status: REPLIED")
-                            else:
+                             else:
                                 st.warning("Status: PENDING")
                                 st.write("**Message:**")
                                 st.write(request["message"])
