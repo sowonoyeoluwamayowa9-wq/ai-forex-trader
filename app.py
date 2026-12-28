@@ -2728,9 +2728,15 @@ def exness_get_request(host, path, account_id):
 
     headers = exness_signed_headers(
         path,
+        method="GET",
+        body=b"",
+        idempotency_key="",
         api_key=credentials["api_key"],
         private_text=credentials["private_key"]
     )
+
+    headers["Accept"] = "application/json"
+    headers["User-Agent"] = "AI-Forex-Trader/1.0"
 
     response = requests.get(
         host + path,
@@ -2741,7 +2747,7 @@ def exness_get_request(host, path, account_id):
 
     if response.status_code != 200:
         raise ValueError(
-            f"Exness returned HTTP {response.status_code}"
+            f"Exness returned HTTP {response.status_code}: {response.text}"
         )
 
     return response.json()
