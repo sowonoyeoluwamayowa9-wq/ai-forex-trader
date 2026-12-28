@@ -2265,190 +2265,190 @@ else:
                         except Exception as e:
                             st.error(f"Could not save signal: {e}")
                         
-       if selected_page == "History": 
-        st.subheader("Your Trading History")
+           if selected_page == "History": 
+            st.subheader("Your Trading History")
 
-        try:
-            history = supabase.table("trading_history") \
-                .select("currency_pair, signal, created_at") \
-                .eq("user_id", user.id) \
-                .order("created_at", desc=True) \
-                .execute()
+            try:
+                history = supabase.table("trading_history") \
+                    .select("currency_pair, signal, created_at") \
+                    .eq("user_id", user.id) \
+                    .order("created_at", desc=True) \
+                    .execute()
 
-            if history.data:
-                history_col1, history_col2 = st.columns(2)
+                if history.data:
+                    history_col1, history_col2 = st.columns(2)
 
-                with history_col1:
-                    st.metric("Total AI Signals", len(history.data))
+                    with history_col1:
+                        st.metric("Total AI Signals", len(history.data))
 
-                with history_col2:
-                    buy_signals = sum(
-                        1 for item in history.data
-                        if item.get("signal") == "BUY"
+                    with history_col2:
+                        buy_signals = sum(
+                            1 for item in history.data
+                            if item.get("signal") == "BUY"
+                        )
+                        st.metric("BUY Signals", buy_signals)
+
+                    st.dataframe(
+                       history.data,
+                       use_container_width=True,
+                       hide_index=True
                     )
-                    st.metric("BUY Signals", buy_signals)
+                else:
+                    st.info("No trading history yet.")
 
-                st.dataframe(
-                   history.data,
-                   use_container_width=True,
-                   hide_index=True
-                )
-            else:
-                st.info("No trading history yet.")
-
-        except Exception as e:
-            st.error(f"Could not load trading history: {e}")
+            except Exception as e:
+                st.error(f"Could not load trading history: {e}")
             
-        st.subheader("Demo Trade History")
+            st.subheader("Demo Trade History")
 
-        try:
-            demo_history = supabase.table("demo_trades") \
-                .select("*") \
-                .eq("user_id", user.id) \
-                .order("created_at", desc=True) \
-                .execute()
+            try:
+               demo_history = supabase.table("demo_trades") \
+                    .select("*") \
+                    .eq("user_id", user.id) \
+                    .order("created_at", desc=True) \
+                    .execute()
 
-            all_trades = demo_history.data or []
+                all_trades = demo_history.data or []
 
-            closed_trades = [
-                trade for trade in all_trades
-                if trade.get("status") == "CLOSED"
-            ]
-
-            winning_trades = [
-                trade for trade in closed_trades
-                if float(trade.get("profit_loss") or 0) > 0
-            ]
-
-            total_profit_loss = sum(
-                float(trade.get("profit_loss") or 0)
-                for trade in closed_trades
-            )
-
-            win_rate = (
-                len(winning_trades) / len(closed_trades) * 100
-                if closed_trades else 0
-            )
-
-            st.subheader("AI Trading Journal")
-            journal_col1, journal_col2, journal_col3, journal_col4 = st.columns(4)
-
-            with journal_col1:
-                st.metric("Total Closed Trades", len(closed_trades))
-
-            with journal_col2:
-                st.metric("Winning Trades", len(winning_trades))
-
-            with journal_col3:
-                st.metric("Win Rate", f"{win_rate:.1f}%")
-
-            with journal_col4:
-                st.metric("Total Profit/Loss", f"${total_profit_loss:.2f}")
-            st.subheader("AI Strategy Learning")
-            st.subheader("BUY/SELL Performance Analysis")
-
-            if closed_trades:
-                pair_results = {}
-
-                for trade in closed_trades:
-                    pair = trade.get("currency_pair")
-                    profit = float(trade.get("profit_loss") or 0)
-
-                    if pair not in pair_results:
-                        pair_results[pair] = 0
-
-                    pair_results[pair] += profit
-
-                best_pair = max(pair_results, key=pair_results.get)
-
-                st.markdown(
-                    f"""
-                    <div style="
-                       background-color: #E8F7EE;
-                       color: #14532D;
-                       padding: 15px;
-                       border: 1px solid #9AD5AE;
-                       border-radius: 10px;
-                       font-weight: bold;
-                       font-size: 17px;
-                   ">
-                       Best Performing Forex Pair: {best_pair}
-                   </div>
-                   """,
-                    unsafe_allow_html=True
-                )
-
-                st.write("Performance by Currency Pair:")
-
-                for pair, profit in pair_results.items():
-                    st.write(f"{pair}: ${profit:.2f}")
-
-            else:
-                st.info("Close some demo trades before strategy learning can begin.")
-
-            buy_trades = [
-                trade for trade in closed_trades
-                if trade.get("direction") == "BUY"
-            ]
-
-            sell_trades = [
-                trade for trade in closed_trades
-                if trade.get("direction") == "SELL"
-            ]
-
-            winning_buys = [
-                trade for trade in buy_trades
-                if float(trade.get("profit_loss") or 0) > 0
-            ]
-
-            winning_sells = [
-                trade for trade in sell_trades
-                if float(trade.get("profit_loss") or 0) > 0
-            ]
-
-            buy_win_rate = (
-                len(winning_buys) / len(buy_trades) * 100
-                if buy_trades else 0
-            )
-
-            sell_win_rate = (
-                len(winning_sells) / len(sell_trades) * 100
-                if sell_trades else 0
-            )
-            performance_col1, performance_col2, performance_col3, performance_col4 = st.columns(4)
-
-            with performance_col1:
-                st.metric("Total BUY Trades", len(buy_trades))
-
-            with performance_col2:
-                st.metric("Total SELL Trades", len(sell_trades))
-
-            with performance_col3:
-                st.metric("BUY Win Rate", f"{buy_win_rate:.1f}%")
-
-            with performance_col4:
-                st.metric("SELL Win Rate", f"{sell_win_rate:.1f}%")
-            
-            if demo_history.data:
-                display_trades = [
-                    {
-                        key: value
-                        for key, value in trade.items()
-                        if key not in ["id", "user_id"]
-                    }
-                    for trade in demo_history.data
+                closed_trades = [
+                    trade for trade in all_trades
+                    if trade.get("status") == "CLOSED"
                 ]
 
-                st.dataframe(
-                    display_trades,
-                    use_container_width=True,
-                    hide_index=True
-                )
-            else:
-                st.info("No demo trades recorded yet.")
+                winning_trades = [
+                    trade for trade in closed_trades
+                    if float(trade.get("profit_loss") or 0) > 0
+                ]
 
-        except Exception as e:
-            st.error(f"Could not load demo trade history: {e}")
+                total_profit_loss = sum(
+                    float(trade.get("profit_loss") or 0)
+                    for trade in closed_trades
+                )
+
+                win_rate = (
+                    len(winning_trades) / len(closed_trades) * 100
+                    if closed_trades else 0
+                )
+
+                st.subheader("AI Trading Journal")
+                journal_col1, journal_col2, journal_col3, journal_col4 = st.columns(4)
+
+                with journal_col1:
+                    st.metric("Total Closed Trades", len(closed_trades))
+
+                with journal_col2:
+                    st.metric("Winning Trades", len(winning_trades))
+
+                with journal_col3:
+                    st.metric("Win Rate", f"{win_rate:.1f}%")
+
+                with journal_col4:
+                    st.metric("Total Profit/Loss", f"${total_profit_loss:.2f}")
+                st.subheader("AI Strategy Learning")
+                st.subheader("BUY/SELL Performance Analysis")
+
+                if closed_trades:
+                    pair_results = {}
+
+                    for trade in closed_trades:
+                        pair = trade.get("currency_pair")
+                        profit = float(trade.get("profit_loss") or 0)
+
+                        if pair not in pair_results:
+                            pair_results[pair] = 0
+
+                        pair_results[pair] += profit
+
+                    best_pair = max(pair_results, key=pair_results.get)
+
+                    st.markdown(
+                        f"""
+                        <div style="
+                           background-color: #E8F7EE;
+                           color: #14532D;
+                           padding: 15px;
+                           border: 1px solid #9AD5AE;
+                           border-radius: 10px;
+                           font-weight: bold;
+                           font-size: 17px;
+                       ">
+                           Best Performing Forex Pair: {best_pair}
+                       </div>
+                       """,
+                        unsafe_allow_html=True
+                    )
+
+                    st.write("Performance by Currency Pair:")
+
+                    for pair, profit in pair_results.items():
+                      st.write(f"{pair}: ${profit:.2f}")
+
+                else:
+                    st.info("Close some demo trades before strategy learning can begin.")
+
+                buy_trades = [
+                    trade for trade in closed_trades
+                    if trade.get("direction") == "BUY"
+                ]
+
+                sell_trades = [
+                    trade for trade in closed_trades
+                    if trade.get("direction") == "SELL"
+                ]
+
+                winning_buys = [
+                    trade for trade in buy_trades
+                    if float(trade.get("profit_loss") or 0) > 0
+                ]
+
+                winning_sells = [
+                    trade for trade in sell_trades
+                    if float(trade.get("profit_loss") or 0) > 0
+                ]
+
+                buy_win_rate = (
+                    len(winning_buys) / len(buy_trades) * 100
+                    if buy_trades else 0
+                )
+
+                sell_win_rate = (
+                    len(winning_sells) / len(sell_trades) * 100
+                    if sell_trades else 0
+                )
+                performance_col1, performance_col2, performance_col3, performance_col4 = st.columns(4)
+
+                with performance_col1:
+                    st.metric("Total BUY Trades", len(buy_trades))
+
+                with performance_col2:
+                    st.metric("Total SELL Trades", len(sell_trades))
+
+                with performance_col3:
+                    st.metric("BUY Win Rate", f"{buy_win_rate:.1f}%")
+
+                with performance_col4:
+                    st.metric("SELL Win Rate", f"{sell_win_rate:.1f}%")
+            
+                if demo_history.data:
+                    display_trades = [
+                        {
+                            key: value
+                            for key, value in trade.items()
+                            if key not in ["id", "user_id"]
+                        }
+                        for trade in demo_history.data
+                    ]
+
+                    st.dataframe(
+                        display_trades,
+                        use_container_width=True,
+                        hide_index=True
+                    )
+                else:
+                    st.info("No demo trades recorded yet.")
+
+            except Exception as e:
+                st.error(f"Could not load demo trade history: {e}")
             
 
         if st.button("Logout"):
