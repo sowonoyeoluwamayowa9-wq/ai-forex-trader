@@ -816,9 +816,10 @@ else:
             st.success(
                 "Demo position limit has not been reached."
             )
-        st.title("📊 Demo Trading Simulator")
-        st.caption("Monitor your demo account, manage risk, and review open trades.")
-        st_autorefresh(interval=60 * 1000, key="demo_trade_refresh")
+        if selected_page == "AI Trading":
+            st.title("📊 Demo Trading Simulator")
+            st.caption("Monitor your demo account, manage risk, and review open trades.")
+            st_autorefresh(interval=60 * 1000, key="demo_trade_refresh")
 
         # Calculate demo balance
         closed_trades = supabase.table("demo_trades") \
