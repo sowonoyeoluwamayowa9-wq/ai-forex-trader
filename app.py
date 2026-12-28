@@ -3034,23 +3034,23 @@ def exness_check_order_safety(
 if st.session_state.user is not None and st.button("Test Exness Read-Only Connection"):
 
     try:
-        account_id = str(
-            st.session_state.get("user_exness_account_id", "")
-        ).strip()
+        saved_credentials = supabase.table(
+            "user_exness_credentials"
+        ).select(
+            "account_id"
+        ).eq(
+            "user_id", user.id
+        ).limit(1).execute()
 
-        if not account_id:
-            saved_credentials = supabase.table(
-                "user_exness_credentials"
-            ).select(
-                "account_id"
-            ).eq(
-                "user_id", user.id
-            ).limit(1).execute()
+        account_id = ""
 
-            if saved_credentials.data:
-                account_id = str(
-                    saved_credentials.data[0]["account_id"]
-                )
+        if saved_credentials.data:
+            account_id = str(
+                saved_credentials.data[0].get("account_id") or ""
+            ).strip()
+
+        st.write("Saved Account ID length:", len(account_id))
+        st.write("Saved Account ID contains digits only:", account_id.isdigit())
         if not account_id:
             raise ValueError("Please enter your Exness Account ID.")
         account_id = account_id.lstrip("#").strip()
