@@ -3040,6 +3040,8 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
             "account_id"
         ).eq(
             "user_id", user.id
+        ).not_.is_(
+            "account_id", "null"
         ).limit(1).execute()
 
         account_id = ""
