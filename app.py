@@ -2486,6 +2486,38 @@ else:
                 "If you experience a problem, note the error message "
                 "and contact the app support team."
             )
+            st.subheader("📩 Contact Support")
+
+            with st.form("support_contact_form"):
+                support_subject = st.text_input(
+                    "Subject",
+                    placeholder="What do you need help with?"
+                )
+
+                support_message = st.text_area(
+                    "Describe your problem",
+                    placeholder="Write your message here..."
+                )
+
+                support_submit = st.form_submit_button(
+                    "Send Support Message"
+                )
+
+                if support_submit:
+                    if not support_subject.strip() or not support_message.strip():
+                        st.warning("Please enter both a subject and a message.")
+                    else:
+                        try:
+                            supabase.table("support_messages").insert({
+                                "user_id": user.id,
+                                "subject": support_subject.strip(),
+                                "message": support_message.strip()
+                            }).execute()
+
+                            st.success("Your support message was sent successfully!")
+
+                        except Exception as e:
+                            st.error(f"Could not send support message: {e}")
         if st.button("Logout"):
             supabase.auth.sign_out()
             st.session_state.user = None
