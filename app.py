@@ -3068,6 +3068,7 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
                 f"/v1/configuration/accounts/{account_id}/account",
                 account_id
             )
+            st.write("EXNESS ACCOUNT DETAILS:", account_data)
             if account_data.get("is_demo") is not True:
                 raise ValueError(
                     "SAFETY STOP: This is not a confirmed demo account. Trading is blocked."
