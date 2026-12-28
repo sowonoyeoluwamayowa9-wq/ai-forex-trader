@@ -918,17 +918,22 @@ else:
         # Demo Risk Information
         demo_risk_limit = demo_balance * 0.01
 
-        st.subheader("Demo Risk Information")
+        st.subheader("🛡️ Demo Risk Information")
+        st.caption("Your demo account uses a maximum risk limit of 1% per trade.")
 
-        st.metric(
-            "Current Demo Balance",
-            f"${demo_balance:,.2f}"
-        )
+        risk_col1, risk_col2 = st.columns(2)
 
-        st.metric(
-            "Maximum Risk Per Trade (1%)",
-            f"${demo_risk_limit:,.2f}"
-        )
+        with risk_col1:
+            st.metric(
+                "Current Demo Balance",
+                f"${demo_balance:,.2f}"
+            )
+
+        with risk_col2:
+            st.metric(
+                "Maximum Risk Per Trade",
+                f"${demo_risk_limit:,.2f}"
+            )
         st.subheader("Demo Risk Calculator")
 
         risk_preview_pair = st.selectbox(
