@@ -2265,6 +2265,7 @@ else:
                         except Exception as e:
                             st.error(f"Could not save signal: {e}")
                         
+       if selected_page == "History": 
         st.subheader("Your Trading History")
 
         try:
