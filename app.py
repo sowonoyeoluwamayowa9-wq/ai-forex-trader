@@ -2547,7 +2547,7 @@ else:
                     if support_requests:
                         for request in support_requests:
                             with st.expander(request["subject"]):
-                            if request.get("admin_reply"):
+                             if request.get("admin_reply"):
                                 st.success("Status: REPLIED")
                             else:
                                 st.warning("Status: PENDING")
