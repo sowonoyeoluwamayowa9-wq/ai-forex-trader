@@ -2524,7 +2524,42 @@ else:
 
                         except Exception as e:
                             st.error(f"Could not send support message: {e}")
+            st.divider()
+            st.subheader("📬 My Support Requests & Replies")
 
+            try:
+                my_support_result = supabase.table(
+                    "support_messages"
+                ).select(
+                    "*"
+                ).eq(
+                    "user_id", user.id
+                ).order(
+                    "created_at", desc=True
+                ).execute()
+
+                my_support_messages = my_support_result.data or []
+
+                if my_support_messages:
+                    for my_request in my_support_messages:
+                        with st.expander(my_request["subject"]):
+                            st.write("**Your Message:**")
+                            st.write(my_request["message"])
+
+                            if my_request.get("admin_reply"):
+                                st.success("Admin has replied!")
+                                st.write("**Admin Reply:**")
+                                st.write(my_request["admin_reply"])
+                                st.caption(
+                                    f"Replied: {my_request.get('replied_at', 'Date unavailable')}"
+                                )
+                            else:
+                                st.warning("Awaiting admin response.")
+                else:
+                    st.info("You have not submitted any support requests yet.")
+
+            except Exception as e:
+                st.error(f"Could not load your support requests: {e}")
             if user_role == "admin":
                 st.divider()
                 st.title("🔐 Admin Support Inbox")
