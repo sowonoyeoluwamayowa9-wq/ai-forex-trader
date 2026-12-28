@@ -2523,7 +2523,7 @@ else:
                             st.success("Your support message was sent successfully!")
 
                 except Exception as e:
-            if user_role == "admin":
+             if user_role == "admin":
                 st.divider()
                 st.title("🔐 Admin Support Inbox")
 
