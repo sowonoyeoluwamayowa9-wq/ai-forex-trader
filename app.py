@@ -2596,11 +2596,6 @@ else:
 
                 except Exception as e:
                     st.error(f"Could not load support messages: {e}")
-                   else:
-                        st.info("No support messages yet.")
-
-                except Exception as e:
-                    st.error(f"Could not load support messages: {e}")
                         
         if st.button("Logout"):
             supabase.auth.sign_out()
