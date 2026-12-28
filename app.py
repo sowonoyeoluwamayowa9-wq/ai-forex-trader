@@ -53,18 +53,28 @@ def get_exness_credentials(account_id):
     if not current_user:
         raise ValueError("You must be logged in.")
 
+    account_id = str(account_id).strip().lstrip("#").strip()
+
     result = supabase.table("user_exness_credentials").select(
-        "api_key_encrypted, private_key_encrypted"
+        "account_id, api_key_encrypted, private_key_encrypted"
     ).eq(
         "user_id", current_user.id
-    ).eq(
-        "account_id", account_id
-    ).limit(1).execute()
+    ).execute()
 
     if not result.data:
         return None
 
-    record = result.data[0]
+    record = next(
+        (
+            item for item in result.data
+            if str(item.get("account_id", "")).strip().lstrip("#").strip()
+            == account_id
+        ),
+        None
+    )
+
+    if not record:
+        return None
 
     return {
         "api_key": decrypt_exness_credential(
