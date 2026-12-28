@@ -2450,8 +2450,42 @@ else:
 
             except Exception as e:
                 st.error(f"Could not load demo trade history: {e}")
-            
 
+        if selected_page == "Support":
+            st.title("🆘 Support Center")
+            st.caption("Get help with using AI Forex Trader.")
+
+            st.subheader("Frequently Asked Questions")
+
+            with st.expander("How do I connect my Exness account?"):
+                st.write(
+                    "Open Settings, enter your Exness Account ID, "
+                    "API Key and Private Key, then tap Save Exness Credentials."
+                )
+
+            with st.expander("How do I use the AI Trading page?"):
+                st.write(
+                    "Open AI Trading to use the demo simulator, "
+                    "risk calculators and market analysis tools."
+                )
+
+            with st.expander("Does the app trade automatically?"):
+                st.write(
+                    "Automatic trading is disabled by default. "
+                    "Do not enable it until you are ready and have checked "
+                    "that your demo account and instruments are available."
+                )
+
+            with st.expander("Is my Exness information protected?"):
+                st.write(
+                    "Your Exness credentials are encrypted before they are saved."
+                )
+
+            st.subheader("Need More Help?")
+            st.info(
+                "If you experience a problem, note the error message "
+                "and contact the app support team."
+            )
         if st.button("Logout"):
             supabase.auth.sign_out()
             st.session_state.user = None
