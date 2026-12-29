@@ -523,32 +523,66 @@ else:
         if selected_page == "Settings":
             st.subheader("Connect Your Exness Account")
 
+            # Retrieve saved Exness account ID
+            try:
+                saved_credentials_result = supabase.table(
+                    "user_exness_credentials"
+                ).select(
+                    "account_id"
+                ).eq(
+                    "user_id", user.id
+                ).limit(1).execute()
+
+                if saved_credentials_result.data:
+                    saved_account_id = str(
+                        saved_credentials_result.data[0].get("account_id") or ""
+                    ).strip().lstrip("#")
+
+                    if not st.session_state.get("user_exness_account_id"):
+                        st.session_state.user_exness_account_id = saved_account_id
+
+            except Exception as e:
+                st.error(f"Could not load saved Exness account: {e}")
+
             exness_account_id = st.text_input(
                 "Exness Account ID",
                 key="user_exness_account_id"
             )
 
-            exness_api_key = st.text_input(
-                "Exness API Key",
-                type="password",
-                key="user_exness_api_key"
+            st.success("Your saved Exness account details are available.")
+
+            update_credentials = st.checkbox(
+                "Update Exness API credentials"
             )
 
-            exness_private_key = st.text_area(
-                "Exness Private Key",
-                key="user_exness_private_key"
-            )
+            if update_credentials:
 
-            if st.button("Save Exness Credentials"):
-                try:
-                    save_exness_credentials(
-                        exness_account_id.strip(),
-                        exness_api_key.strip(),
-                        exness_private_key.strip()
-                    )
-                    st.success("Exness credentials saved securely.")
-                except Exception as e:
-                    st.error(f"Could not save credentials: {e}")
+                exness_api_key = st.text_input(
+                    "New Exness API Key",
+                    type="password",
+                    key="user_exness_api_key"
+                )
+
+                exness_private_key = st.text_area(
+                    "New Exness Private Key",
+                    key="user_exness_private_key"
+                )
+
+                if st.button("Save Updated Exness Credentials"):
+                    try:
+                        if not exness_account_id.strip() or not exness_api_key.strip() or not exness_private_key.strip():
+                            raise ValueError("All credential fields are required.")
+
+                        save_exness_credentials(
+                            exness_account_id.strip(),
+                            exness_api_key.strip(),
+                            exness_private_key.strip()
+                        )
+
+                        st.success("Exness credentials updated securely.")
+
+                    except Exception as e:
+                        st.error(f"Could not update credentials: {e}")
         if "exness_auto_trading" not in st.session_state:
             st.session_state.exness_auto_trading = False
 
