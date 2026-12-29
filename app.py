@@ -531,15 +531,23 @@ else:
                     "account_id"
                 ).eq(
                     "user_id", user.id
-                ).limit(1).execute()
+                ).execute()
 
-                if saved_credentials_result.data:
-                    saved_account_id = str(
-                        saved_credentials_result.data[0].get("account_id") or ""
+                saved_account_id = ""
+
+                for record in (saved_credentials_result.data or []):
+                    candidate = str(
+                        record.get("account_id") or ""
                     ).strip().lstrip("#")
 
-                    if not st.session_state.get("user_exness_account_id"):
-                        st.session_state.user_exness_account_id = saved_account_id
+                    if candidate.isdigit():
+                        saved_account_id = candidate
+                        break
+
+                if saved_account_id:
+                    st.session_state.user_exness_account_id = saved_account_id
+                else:
+                    st.warning("No valid saved Exness Account ID was found.")
 
             except Exception as e:
                 st.error(f"Could not load saved Exness account: {e}")
