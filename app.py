@@ -2751,6 +2751,31 @@ def exness_get_request(host, path, account_id):
         )
 
     return response.json()
+    
+def exness_get_operation_status(host, account_id, operation_id):
+    account_id = str(account_id).strip().lstrip("#")
+    operation_id = str(operation_id).strip()
+
+    if not account_id.isdigit():
+        raise ValueError("Invalid Exness account ID.")
+
+    if not operation_id.isdigit():
+        raise ValueError("Invalid Exness operation ID.")
+
+    if len(operation_id) > 20:
+        raise ValueError("Exness operation ID is too long.")
+
+    path = (
+        f"/v1/trading/accounts/{account_id}"
+        f"/operations/{operation_id}"
+    )
+
+    return exness_get_request(
+        host,
+        path,
+        account_id
+    )
+
 def exness_prepare_order(
     instrument,
     side,
