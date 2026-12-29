@@ -3122,6 +3122,9 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
 
             access_point = discovery.get("access_point")
 
+            st.session_state.exness_access_point = access_point
+            st.session_state.exness_account_id = account_id
+
             if not access_point:
                 raise ValueError(
                     "Exness did not return an account Access Point."
