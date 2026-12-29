@@ -2844,7 +2844,32 @@ def exness_post_request(host, path, payload, idempotency_key, account_id):
             f"{response.status_code}: {response.text}"
         )
 
-    return response.json()
+    try:
+        response_data = response.json()
+    except ValueError:
+        raise ValueError("Exness returned an invalid JSON acknowledgement.")
+
+    if not isinstance(response_data, dict):
+        raise ValueError("Exness returned an unexpected acknowledgement.")
+
+    if response_data.get("status") != "accepted":
+        raise ValueError("Exness did not confirm that the request was accepted.")
+
+    operation_id = response_data.get("operation_id")
+
+    if operation_id is not None:
+        operation_id = str(operation_id)
+
+        if (
+            not operation_id.isdigit()
+            or len(operation_id) > 20
+            or int(operation_id) > 18446744073709551615
+        ):
+            raise ValueError("Exness returned an invalid operation ID.")
+
+        response_data["operation_id"] = operation_id
+
+    return response_data
 
 def exness_check_order_safety(
     account_data,
