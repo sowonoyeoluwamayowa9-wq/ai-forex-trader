@@ -3386,18 +3386,6 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
             }, on_conflict="user_id").execute()
 
             st.success("Exness read-only connection successful!")
-            if st.button("🔌 Test Exness Server Events"):
-                try:
-                    event_result = exness_test_server_events(
-                        access_point,
-                        account_id
-                    )
-
-                    st.success("Exness Server Events connected.")
-                    st.json(event_result)
-
-                except Exception as e:
-                    st.error(f"Server Events test failed: {e}")
             # Test Exness safety checks only - NO ORDERS
             try:
                 exness_check_order_safety(
@@ -3444,10 +3432,32 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
             st.json(audusd_conditions)
             st.write("NZD/USD Trading Conditions:")
             st.json(nzdusd_conditions)
+
             # st.rerun()
 
     except Exception as e:
         st.error(f"Exness connection failed: {e}")
+
+
+# EXNESS SERVER EVENTS TEST
+if st.button("🔌 Test Exness Server Events"):
+    saved_host = st.session_state.get("exness_access_point")
+    saved_account = st.session_state.get("exness_account_id")
+
+    if not saved_host or not saved_account:
+        st.warning("Please connect your Exness account first.")
+    else:
+        try:
+            event_result = exness_test_server_events(
+                saved_host,
+                saved_account
+            )
+
+            st.success("Exness Server Events connected.")
+            st.json(event_result)
+
+        except Exception as e:
+            st.error(f"Server Events test failed: {e}")
 if st.button("Test Order Preparation - No Trade"):
     try:
         test_payload = exness_prepare_order(
