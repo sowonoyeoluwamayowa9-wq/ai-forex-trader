@@ -2851,16 +2851,14 @@ def exness_test_server_events(host, account_id):
     account_id = str(account_id).strip().lstrip("#")
 
     if not account_id.isdigit():
-        raise ValueError("Invalid Exness account ID.")
+        raise ValueError("Invalid Exness Account ID.")
 
     credentials = get_exness_credentials(account_id)
 
     if not credentials:
         raise ValueError("No Exness credentials found.")
 
-    path = (
-        f"/v1/server-events/accounts/{account_id}/ws/events"
-    )
+    path = f"/v1/server-events/accounts/{account_id}/ws/events"
 
     headers = exness_signed_headers(
         path,
@@ -2877,16 +2875,13 @@ def exness_test_server_events(host, account_id):
         ws_host = "wss://" + host[len("https://"):]
     elif host.startswith("http://"):
         ws_host = "ws://" + host[len("http://"):]
-    elif host.startswith(("wss://", "ws://")):
-        ws_host = host
     else:
-        raise ValueError("Invalid Exness access point.")
+        ws_host = host
 
     ws_url = ws_host.rstrip("/") + path
 
     header_lines = [
-        f"{key}: {value}"
-        for key, value in headers.items()
+        f"{key}: {value}" for key, value in headers.items()
     ]
 
     connection = None
@@ -2895,7 +2890,7 @@ def exness_test_server_events(host, account_id):
         connection = websocket.create_connection(
             ws_url,
             header=header_lines,
-            timeout=10
+            timeout=15
         )
 
         connection.send(json.dumps({
@@ -2905,12 +2900,20 @@ def exness_test_server_events(host, account_id):
             }
         }))
 
-        message = connection.recv()
+        acknowledgement = json.loads(connection.recv())
 
-        if not message:
-            raise ValueError("No Exness event received.")
+        if str(acknowledgement.get("code")) != "200":
+            raise ValueError(
+                f"Subscription failed: {acknowledgement}"
+            )
 
-        return json.loads(message)
+        snapshot_message = connection.recv()
+        snapshot = json.loads(snapshot_message)
+
+        return {
+            "subscription_acknowledgement": acknowledgement,
+            "first_event": snapshot
+        }
 
     finally:
         if connection:
