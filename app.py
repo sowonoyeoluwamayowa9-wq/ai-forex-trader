@@ -2800,6 +2800,12 @@ def exness_prepare_order(
         raise ValueError("Invalid order direction.")
 
     return payload
+    
+import uuid
+
+def exness_create_idempotency_key():
+    return str(uuid.uuid4())
+
 def exness_post_request(host, path, payload, idempotency_key, account_id):
     body = json.dumps(
         payload,
