@@ -3386,18 +3386,18 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
             }, on_conflict="user_id").execute()
 
             st.success("Exness read-only connection successful!")
-if st.button("🔌 Test Exness Server Events"):
-    try:
-        event_result = exness_test_server_events(
-            access_point,
-            account_id
-        )
+            if st.button("🔌 Test Exness Server Events"):
+                try:
+                    event_result = exness_test_server_events(
+                    access_point,
+                    account_id
+            )
 
-        st.success("Exness Server Events connected.")
-        st.json(event_result)
+            st.success("Exness Server Events connected.")
+            st.json(event_result)
 
-    except Exception as e:
-        st.error(f"Server Events test failed: {e}")
+        except Exception as e:
+            st.error(f"Server Events test failed: {e}")
             # Test Exness safety checks only - NO ORDERS
             try:
                 exness_check_order_safety(
