@@ -3389,12 +3389,12 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
             if st.button("🔌 Test Exness Server Events"):
                 try:
                     event_result = exness_test_server_events(
-                    access_point,
-                    account_id
-            )
+                        access_point,
+                        account_id
+                    )
 
-            st.success("Exness Server Events connected.")
-            st.json(event_result)
+                    st.success("Exness Server Events connected.")
+                    st.json(event_result)
 
         except Exception as e:
             st.error(f"Server Events test failed: {e}")
