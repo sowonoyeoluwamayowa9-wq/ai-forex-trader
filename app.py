@@ -9,7 +9,7 @@ from supabase import create_client
 import urllib.request
 import json
 import requests
-
+import websocket
 def encrypt_exness_credential(value):
     key = st.secrets["CREDENTIAL_ENCRYPTION_KEY"]
     cipher = Fernet(key.encode())
