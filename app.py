@@ -2805,7 +2805,74 @@ import uuid
 
 def exness_create_idempotency_key():
     return str(uuid.uuid4())
+def exness_test_server_events(host, account_id):
+    account_id = str(account_id).strip().lstrip("#")
 
+    if not account_id.isdigit():
+        raise ValueError("Invalid Exness account ID.")
+
+    credentials = get_exness_credentials(account_id)
+
+    if not credentials:
+        raise ValueError("No Exness credentials found.")
+
+    path = (
+        f"/v1/server-events/accounts/{account_id}/ws/events"
+    )
+
+    headers = exness_signed_headers(
+        path,
+        method="GET",
+        body=b"",
+        idempotency_key="",
+        api_key=credentials["api_key"],
+        private_text=credentials["private_key"]
+    )
+
+    headers["User-Agent"] = "AI-Forex-Trader/1.0"
+
+    if host.startswith("https://"):
+        ws_host = "wss://" + host[len("https://"):]
+    elif host.startswith("http://"):
+        ws_host = "ws://" + host[len("http://"):]
+    elif host.startswith(("wss://", "ws://")):
+        ws_host = host
+    else:
+        raise ValueError("Invalid Exness access point.")
+
+    ws_url = ws_host.rstrip("/") + path
+
+    header_lines = [
+        f"{key}: {value}"
+        for key, value in headers.items()
+    ]
+
+    connection = None
+
+    try:
+        connection = websocket.create_connection(
+            ws_url,
+            header=header_lines,
+            timeout=10
+        )
+
+        connection.send(json.dumps({
+            "id": exness_create_idempotency_key(),
+            "subscribe": {
+                "event": "transactions"
+            }
+        }))
+
+        message = connection.recv()
+
+        if not message:
+            raise ValueError("No Exness event received.")
+
+        return json.loads(message)
+
+    finally:
+        if connection:
+            connection.close()
 def exness_post_request(host, path, payload, idempotency_key, account_id):
     body = json.dumps(
         payload,
