@@ -4,3 +4,4 @@ supabase
 requests
 streamlit-autorefresh
 cryptography 
+websocket-client
