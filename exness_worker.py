@@ -330,7 +330,7 @@ def account_listener(record, stop_event):
         "[Exness Worker] Account listener started."
     )
 
-    while True:
+    while not stop_event.is_set():
 
         try:
             listen_to_exness(
