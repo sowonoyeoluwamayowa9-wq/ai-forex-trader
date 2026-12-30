@@ -426,10 +426,7 @@ def main():
                     record["account_id"]
                 ).strip().lstrip("#")
 
-                account_key = (
-                    user_id,
-                    account_id
-                )
+                account_key = (user_id, account_id)
 
                 fingerprint = hashlib.sha256(
                     (
@@ -446,11 +443,12 @@ def main():
 
             with active_lock:
 
+                # Request old listeners to stop.
                 for account_key, active_data in list(
                     active_accounts.items()
                 ):
 
-                    old_fingerprint, stop_event = active_data
+                    old_fingerprint, stop_event, thread = active_data
 
                     current_data = current_accounts.get(
                         account_key
@@ -460,15 +458,13 @@ def main():
                         current_data is None
                         or current_data[1] != old_fingerprint
                     ):
-
                         stop_event.set()
 
+                    # Remove only after the old thread has stopped.
+                    if not thread.is_alive():
                         del active_accounts[account_key]
 
-                        print(
-                            "[Exness Worker] Stopping removed or changed account."
-                        )
-
+                # Start listeners only when no old listener remains.
                 for account_key, account_data in current_accounts.items():
 
                     if account_key in active_accounts:
@@ -478,15 +474,16 @@ def main():
 
                     stop_event = threading.Event()
 
-                    active_accounts[account_key] = (
-                        fingerprint,
-                        stop_event
-                    )
-
                     thread = threading.Thread(
                         target=account_listener,
                         args=(record, stop_event),
                         daemon=True
+                    )
+
+                    active_accounts[account_key] = (
+                        fingerprint,
+                        stop_event,
+                        thread
                     )
 
                     thread.start()
