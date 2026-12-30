@@ -164,7 +164,36 @@ def get_exness_access_point(account_id, api_key, private_key):
 
     return access_point.rstrip("/")
 
+def validate_exness_access_point(access_point):
 
+    parsed = urlparse(access_point)
+
+    if parsed.scheme != "https":
+        raise ValueError(
+            "Exness access point must use HTTPS."
+        )
+
+    hostname = (parsed.hostname or "").lower()
+
+    if not (
+        hostname == "exness.com"
+        or hostname.endswith(".exness.com")
+    ):
+        raise ValueError(
+            "Untrusted Exness access-point hostname."
+        )
+
+    if parsed.username or parsed.password:
+        raise ValueError(
+            "Invalid access-point credentials."
+        )
+
+    if parsed.query or parsed.fragment:
+        raise ValueError(
+            "Unexpected access-point URL parameters."
+        )
+
+    return access_point.rstrip("/")
 # ==========================================
 # CONNECT TO EXNESS SERVER EVENTS
 # ==========================================
