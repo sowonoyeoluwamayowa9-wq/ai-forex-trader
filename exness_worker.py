@@ -331,7 +331,7 @@ def listen_to_exness(
                     )
 
                 event = json.loads(message)
-
+                save_exness_event(user_id, account_id, event)
                 event_type = event.get("event_type")
 
                 if event_type == "trading_state_snapshot":
