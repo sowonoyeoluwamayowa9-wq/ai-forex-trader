@@ -44,7 +44,7 @@ fernet = Fernet(
     CREDENTIAL_ENCRYPTION_KEY.encode()
 )
 
-active_accounts = set()
+active_accounts = {}
 active_lock = threading.Lock()
 
 
