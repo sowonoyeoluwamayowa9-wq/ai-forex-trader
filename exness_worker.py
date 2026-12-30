@@ -311,21 +311,6 @@ def account_listener(record, stop_event):
         record["account_id"]
     ).strip().lstrip("#")
 
-    try:
-        api_key = decrypt_credential(
-            record["api_key_encrypted"]
-        )
-
-        private_key = decrypt_credential(
-            record["private_key_encrypted"]
-        )
-
-    except Exception:
-        print(
-            "[Exness Worker] Credential decryption failed."
-        )
-        return
-
     print(
         "[Exness Worker] Account listener started."
     )
@@ -333,6 +318,14 @@ def account_listener(record, stop_event):
     while not stop_event.is_set():
 
         try:
+            api_key = decrypt_credential(
+                record["api_key_encrypted"]
+            )
+
+            private_key = decrypt_credential(
+                record["private_key_encrypted"]
+            )
+
             listen_to_exness(
                 user_id,
                 account_id,
@@ -343,15 +336,19 @@ def account_listener(record, stop_event):
 
         except Exception as error:
             print(
-                "[Exness Worker] Connection interrupted:",
+                "[Exness Worker] Listener error:",
                 type(error).__name__
             )
 
-        print(
-            "[Exness Worker] Reconnecting in 10 seconds."
-        )
+        if not stop_event.is_set():
+            print(
+                "[Exness Worker] Reconnecting in 10 seconds."
+            )
+            stop_event.wait(10)
 
-        stop_event.wait(10)
+    print(
+        "[Exness Worker] Account listener stopped."
+    )
 
 
 # ==========================================
