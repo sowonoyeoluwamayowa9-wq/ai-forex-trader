@@ -7,6 +7,7 @@ import hashlib
 import threading
 import requests
 import websocket
+from urllib.parse import urlparse
 
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
