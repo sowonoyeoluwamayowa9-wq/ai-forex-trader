@@ -351,7 +351,7 @@ def account_listener(record, stop_event):
             "[Exness Worker] Reconnecting in 10 seconds."
         )
 
-        time.sleep(10)
+        stop_event.wait(10)
 
 
 # ==========================================
