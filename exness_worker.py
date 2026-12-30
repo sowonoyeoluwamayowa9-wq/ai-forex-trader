@@ -282,7 +282,7 @@ def listen_to_exness(
 
                     print(
                         "Transaction status:",
-                        payload.get("status", "Not supplied")
+                        event.get("status", "Not supplied")
                     )
 
                 else:
