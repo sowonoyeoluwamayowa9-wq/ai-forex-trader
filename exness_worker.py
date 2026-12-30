@@ -385,6 +385,8 @@ def main():
         try:
             records = load_saved_accounts()
 
+            current_accounts = {}
+
             for record in records:
 
                 user_id = str(record["user_id"])
@@ -398,26 +400,72 @@ def main():
                     account_id
                 )
 
-                with active_lock:
+                fingerprint = hashlib.sha256(
+                    (
+                        str(record["api_key_encrypted"])
+                        + "|"
+                        + str(record["private_key_encrypted"])
+                    ).encode()
+                ).hexdigest()
+
+                current_accounts[account_key] = (
+                    record,
+                    fingerprint
+                )
+
+            with active_lock:
+
+                for account_key, active_data in list(
+                    active_accounts.items()
+                ):
+
+                    old_fingerprint, stop_event = active_data
+
+                    current_data = current_accounts.get(
+                        account_key
+                    )
+
+                    if (
+                        current_data is None
+                        or current_data[1] != old_fingerprint
+                    ):
+
+                        stop_event.set()
+
+                        del active_accounts[account_key]
+
+                        print(
+                            "[Exness Worker] Stopping removed or changed account."
+                        )
+
+                for account_key, account_data in current_accounts.items():
 
                     if account_key in active_accounts:
                         continue
 
-                    active_accounts.add(account_key)
+                    record, fingerprint = account_data
 
-                thread = threading.Thread(
-                    target=account_listener,
-                    args=(record,),
-                    daemon=True
-                )
+                    stop_event = threading.Event()
 
-                thread.start()
+                    active_accounts[account_key] = (
+                        fingerprint,
+                        stop_event
+                    )
+
+                    thread = threading.Thread(
+                        target=account_listener,
+                        args=(record, stop_event),
+                        daemon=True
+                    )
+
+                    thread.start()
 
             print(
                 "[Exness Worker] Account scan completed."
             )
 
         except Exception as error:
+
             print(
                 "[Exness Worker] Account scan failed:",
                 type(error).__name__
