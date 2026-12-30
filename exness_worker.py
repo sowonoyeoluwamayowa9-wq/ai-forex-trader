@@ -212,6 +212,10 @@ def listen_to_exness(
         private_key
     )
 
+    access_point = validate_exness_access_point(
+        access_point
+    )
+
     path = (
         f"/v1/server-events/accounts/"
         f"{account_id}/ws/events"
