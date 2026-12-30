@@ -67,6 +67,16 @@ def save_exness_event(user_id, account_id, event):
     if not event_type:
         return
 
+    canonical_event = json.dumps(
+        event,
+        sort_keys=True,
+        separators=(",", ":")
+    )
+
+    event_hash = hashlib.sha256(
+        canonical_event.encode("utf-8")
+    ).hexdigest()
+
     event_record = {
         "user_id": user_id,
         "account_id": str(account_id),
@@ -82,16 +92,21 @@ def save_exness_event(user_id, account_id, event):
             else None
         ),
         "event_time": event.get("event_time"),
-        "event_data": event
+        "event_data": event,
+        "event_hash": event_hash
     }
 
     try:
         supabase.table(
             "exness_server_events"
-        ).insert(event_record).execute()
+        ).upsert(
+            event_record,
+            on_conflict="user_id,account_id,event_hash",
+            ignore_duplicates=True
+        ).execute()
 
         print(
-            "[Exness Worker] Event saved to Supabase."
+            "[Exness Worker] Event processed."
         )
 
     except Exception as error:
