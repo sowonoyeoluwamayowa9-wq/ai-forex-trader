@@ -57,7 +57,48 @@ def decrypt_credential(value):
     return fernet.decrypt(
         value.encode()
     ).decode()
+def save_exness_event(user_id, account_id, event):
 
+    if not isinstance(event, dict):
+        return
+
+    event_type = event.get("event_type")
+
+    if not event_type:
+        return
+
+    event_record = {
+        "user_id": user_id,
+        "account_id": str(account_id),
+        "operation_id": (
+            str(event["operation_id"])
+            if event.get("operation_id") is not None
+            else None
+        ),
+        "event_type": str(event_type),
+        "event_status": (
+            str(event["status"])
+            if event.get("status") is not None
+            else None
+        ),
+        "event_time": event.get("event_time"),
+        "event_data": event
+    }
+
+    try:
+        supabase.table(
+            "exness_server_events"
+        ).insert(event_record).execute()
+
+        print(
+            "[Exness Worker] Event saved to Supabase."
+        )
+
+    except Exception as error:
+        print(
+            "[Exness Worker] Event save failed:",
+            type(error).__name__
+        )
 
 # ==========================================
 # EXNESS SIGNING
