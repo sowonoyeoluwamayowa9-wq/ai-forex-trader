@@ -303,7 +303,7 @@ def listen_to_exness(
 # CONTINUOUS ACCOUNT LISTENER
 # ==========================================
 
-def account_listener(record):
+def account_listener(record, stop_event):
 
     user_id = record["user_id"]
 
