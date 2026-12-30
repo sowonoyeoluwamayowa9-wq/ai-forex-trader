@@ -2851,14 +2851,16 @@ def exness_test_server_events(host, account_id):
     account_id = str(account_id).strip().lstrip("#")
 
     if not account_id.isdigit():
-        raise ValueError("Invalid Exness Account ID.")
+        raise ValueError("Invalid Exness account ID.")
 
     credentials = get_exness_credentials(account_id)
 
     if not credentials:
         raise ValueError("No Exness credentials found.")
 
-    path = f"/v1/server-events/accounts/{account_id}/ws/events"
+    path = (
+        f"/v1/server-events/accounts/{account_id}/ws/events"
+    )
 
     headers = exness_signed_headers(
         path,
@@ -2873,15 +2875,21 @@ def exness_test_server_events(host, account_id):
 
     if host.startswith("https://"):
         ws_host = "wss://" + host[len("https://"):]
+
     elif host.startswith("http://"):
         ws_host = "ws://" + host[len("http://"):]
-    else:
+
+    elif host.startswith(("wss://", "ws://")):
         ws_host = host
+
+    else:
+        raise ValueError("Invalid Exness access point.")
 
     ws_url = ws_host.rstrip("/") + path
 
     header_lines = [
-        f"{key}: {value}" for key, value in headers.items()
+        f"{key}: {value}"
+        for key, value in headers.items()
     ]
 
     connection = None
@@ -2907,12 +2915,47 @@ def exness_test_server_events(host, account_id):
                 f"Subscription failed: {acknowledgement}"
             )
 
-        snapshot_message = connection.recv()
-        snapshot = json.loads(snapshot_message)
+        snapshot = None
+
+        while snapshot is None:
+            message = connection.recv()
+
+            if not message:
+                raise ValueError(
+                    "Connection closed before snapshot arrived."
+                )
+
+            received_event = json.loads(message)
+
+            if received_event.get("event_type") == (
+                "trading_state_snapshot"
+            ):
+                snapshot = received_event
+
+        transaction_event = None
+
+        try:
+            while True:
+                message = connection.recv()
+
+                if not message:
+                    break
+
+                received_event = json.loads(message)
+
+                if received_event.get("event_type") == (
+                    "transaction_event"
+                ):
+                    transaction_event = received_event
+                    break
+
+        except websocket.WebSocketTimeoutException:
+            pass
 
         return {
             "subscription_acknowledgement": acknowledgement,
-            "first_event": snapshot
+            "first_event": snapshot,
+            "transaction_event": transaction_event
         }
 
     finally:
