@@ -337,7 +337,8 @@ def account_listener(record, stop_event):
                 user_id,
                 account_id,
                 api_key,
-                private_key
+                private_key,
+                stop_event
             )
 
         except Exception as error:
