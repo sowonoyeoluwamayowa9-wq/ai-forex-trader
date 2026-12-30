@@ -246,7 +246,7 @@ def listen_to_exness(
             "[Exness Worker] Subscription accepted."
         )
 
-        while True:
+        while not stop_event.is_set():
             try:
                 message = connection.recv()
 
