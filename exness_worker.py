@@ -1,0 +1,428 @@
+
+import os
+import time
+import json
+import base64
+import hashlib
+import threading
+import requests
+import websocket
+
+from cryptography.fernet import Fernet
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey
+)
+from supabase import create_client
+
+
+# ==========================================
+# ENVIRONMENT CONFIGURATION
+# ==========================================
+
+SUPABASE_URL = os.environ["SUPABASE_URL"]
+SUPABASE_SECRET_KEY = os.environ["SUPABASE_SECRET_KEY"]
+CREDENTIAL_ENCRYPTION_KEY = os.environ[
+    "CREDENTIAL_ENCRYPTION_KEY"
+]
+
+EXN_DISCOVERY_BASE_URL = os.environ.get(
+    "EXN_DISCOVERY_BASE_URL",
+    "https://api.exness.com"
+).rstrip("/")
+
+
+# ==========================================
+# INITIALIZE SERVICES
+# ==========================================
+
+supabase = create_client(
+    SUPABASE_URL,
+    SUPABASE_SECRET_KEY
+)
+
+fernet = Fernet(
+    CREDENTIAL_ENCRYPTION_KEY.encode()
+)
+
+active_accounts = set()
+active_lock = threading.Lock()
+
+
+# ==========================================
+# DECRYPT SAVED CREDENTIALS
+# ==========================================
+
+def decrypt_credential(value):
+    return fernet.decrypt(
+        value.encode()
+    ).decode()
+
+
+# ==========================================
+# EXNESS SIGNING
+# ==========================================
+
+def exness_signed_headers(
+    path,
+    method,
+    api_key,
+    private_text,
+    body=b"",
+    idempotency_key=""
+):
+    private_text = private_text.strip()
+
+    raw_key = bytes.fromhex(private_text)
+
+    if len(raw_key) != 64:
+        raise ValueError(
+            "Invalid Exness private key length."
+        )
+
+    signing_key = Ed25519PrivateKey.from_private_bytes(
+        raw_key[:32]
+    )
+
+    timestamp = int(time.time() * 1000)
+
+    if isinstance(body, str):
+        body = body.encode("utf-8")
+
+    body_hash = base64.urlsafe_b64encode(
+        hashlib.sha256(body).digest()
+    ).decode().rstrip("=")
+
+    payload = json.dumps(
+        {
+            "api_key": api_key,
+            "idempotency_key": idempotency_key,
+            "timestamp": timestamp,
+            "sign_version": 1,
+            "method": method.upper(),
+            "path": path,
+            "body_hash": body_hash
+        },
+        separators=(",", ":")
+    ).encode("utf-8")
+
+    return {
+        "EXN-API-KEY": api_key,
+        "EXN-IDEMPOTENCY-KEY": idempotency_key,
+        "EXN-TIMESTAMP": str(timestamp),
+        "EXN-SIGN-VERSION": "1",
+        "EXN-DATA": base64.urlsafe_b64encode(
+            payload
+        ).decode().rstrip("="),
+        "EXN-SIGN": base64.urlsafe_b64encode(
+            signing_key.sign(payload)
+        ).decode().rstrip("=")
+    }
+
+
+# ==========================================
+# DISCOVER EXNESS ACCESS POINT
+# ==========================================
+
+def get_exness_access_point(account_id, api_key, private_key):
+
+    path = (
+        f"/v1/trading/access-point"
+        f"?account_id={account_id}"
+    )
+
+    headers = exness_signed_headers(
+        path=path,
+        method="GET",
+        api_key=api_key,
+        private_text=private_key
+    )
+
+    headers["Accept"] = "application/json"
+    headers["User-Agent"] = "AI-Forex-Trader-Worker/1.0"
+
+    response = requests.get(
+        EXN_DISCOVERY_BASE_URL + path,
+        headers=headers,
+        timeout=20,
+        allow_redirects=False
+    )
+
+    if response.status_code != 200:
+        raise RuntimeError(
+            "Exness access-point discovery failed: "
+            + str(response.status_code)
+        )
+
+    data = response.json()
+    access_point = data.get("access_point")
+
+    if not access_point:
+        raise RuntimeError(
+            "Exness did not return an access point."
+        )
+
+    return access_point.rstrip("/")
+
+
+# ==========================================
+# CONNECT TO EXNESS SERVER EVENTS
+# ==========================================
+
+def listen_to_exness(
+    user_id,
+    account_id,
+    api_key,
+    private_key
+):
+
+    access_point = get_exness_access_point(
+        account_id,
+        api_key,
+        private_key
+    )
+
+    path = (
+        f"/v1/server-events/accounts/"
+        f"{account_id}/ws/events"
+    )
+
+    headers = exness_signed_headers(
+        path=path,
+        method="GET",
+        api_key=api_key,
+        private_text=private_key
+    )
+
+    headers["User-Agent"] = "AI-Forex-Trader-Worker/1.0"
+
+    if access_point.startswith("https://"):
+        ws_host = "wss://" + access_point[8:]
+
+    elif access_point.startswith("http://"):
+        ws_host = "ws://" + access_point[7:]
+
+    elif access_point.startswith(("wss://", "ws://")):
+        ws_host = access_point
+
+    else:
+        raise ValueError(
+            "Invalid Exness access point."
+        )
+
+    ws_url = ws_host.rstrip("/") + path
+
+    header_lines = [
+        f"{key}: {value}"
+        for key, value in headers.items()
+    ]
+
+    connection = websocket.create_connection(
+        ws_url,
+        header=header_lines,
+        timeout=30
+    )
+
+    try:
+        connection.send(json.dumps({
+            "id": (
+                str(time.time_ns())
+            ),
+            "subscribe": {
+                "event": "transactions"
+            }
+        }))
+
+        acknowledgement = json.loads(
+            connection.recv()
+        )
+
+        if str(acknowledgement.get("code")) != "200":
+            raise RuntimeError(
+                "Exness subscription was not accepted."
+            )
+
+        print(
+            "[Exness Worker] Subscription accepted."
+        )
+
+        while True:
+            try:
+                message = connection.recv()
+
+                if not message:
+                    raise RuntimeError(
+                        "Exness connection closed."
+                    )
+
+                event = json.loads(message)
+
+                event_type = event.get("event_type")
+
+                if event_type == "trading_state_snapshot":
+                    print(
+                        "[Exness Worker] Trading snapshot received."
+                    )
+
+                elif event_type == "transaction_event":
+
+                    operation_id = event.get(
+                        "operation_id"
+                    )
+
+                    payload = event.get("payload", {})
+
+                    print(
+                        "[Exness Worker] Transaction event received."
+                    )
+
+                    print(
+                        "Operation ID:",
+                        operation_id
+                    )
+
+                    print(
+                        "Transaction status:",
+                        payload.get("status", "Not supplied")
+                    )
+
+                else:
+                    print(
+                        "[Exness Worker] Event received:",
+                        event_type
+                    )
+
+            except websocket.WebSocketTimeoutException:
+                connection.ping()
+
+    finally:
+        connection.close()
+
+
+# ==========================================
+# CONTINUOUS ACCOUNT LISTENER
+# ==========================================
+
+def account_listener(record):
+
+    user_id = record["user_id"]
+
+    account_id = str(
+        record["account_id"]
+    ).strip().lstrip("#")
+
+    try:
+        api_key = decrypt_credential(
+            record["api_key_encrypted"]
+        )
+
+        private_key = decrypt_credential(
+            record["private_key_encrypted"]
+        )
+
+    except Exception:
+        print(
+            "[Exness Worker] Credential decryption failed."
+        )
+        return
+
+    print(
+        "[Exness Worker] Account listener started."
+    )
+
+    while True:
+
+        try:
+            listen_to_exness(
+                user_id,
+                account_id,
+                api_key,
+                private_key
+            )
+
+        except Exception as error:
+            print(
+                "[Exness Worker] Connection interrupted:",
+                type(error).__name__
+            )
+
+        print(
+            "[Exness Worker] Reconnecting in 10 seconds."
+        )
+
+        time.sleep(10)
+
+
+# ==========================================
+# LOAD ALL SAVED USER ACCOUNTS
+# ==========================================
+
+def load_saved_accounts():
+
+    result = supabase.table(
+        "user_exness_credentials"
+    ).select(
+        "user_id, account_id, "
+        "api_key_encrypted, private_key_encrypted"
+    ).execute()
+
+    return result.data or []
+
+
+# ==========================================
+# START LISTENERS
+# ==========================================
+
+def main():
+
+    print(
+        "[Exness Worker] Starting background service."
+    )
+
+    while True:
+
+        try:
+            records = load_saved_accounts()
+
+            for record in records:
+
+                user_id = str(record["user_id"])
+
+                account_id = str(
+                    record["account_id"]
+                ).strip().lstrip("#")
+
+                account_key = (
+                    user_id,
+                    account_id
+                )
+
+                with active_lock:
+
+                    if account_key in active_accounts:
+                        continue
+
+                    active_accounts.add(account_key)
+
+                thread = threading.Thread(
+                    target=account_listener,
+                    args=(record,),
+                    daemon=True
+                )
+
+                thread.start()
+
+            print(
+                "[Exness Worker] Account scan completed."
+            )
+
+        except Exception as error:
+            print(
+                "[Exness Worker] Account scan failed:",
+                type(error).__name__
+            )
+
+        time.sleep(60)
+
+
+if __name__ == "__main__":
+    main()
