@@ -172,7 +172,8 @@ def listen_to_exness(
     user_id,
     account_id,
     api_key,
-    private_key
+    private_key,
+    stop_event
 ):
 
     access_point = get_exness_access_point(
