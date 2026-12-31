@@ -47,6 +47,8 @@ fernet = Fernet(
 
 active_accounts = {}
 active_lock = threading.Lock()
+access_point_cache = {}
+access_point_lock = threading.Lock()
 
 
 # ==========================================
