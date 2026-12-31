@@ -657,7 +657,25 @@ def load_saved_accounts():
 # ==========================================
 # START LISTENERS
 # ==========================================
+def handle_worker_shutdown(signum, frame):
 
+    print(
+        "[Exness Worker] Shutdown signal received."
+    )
+
+    worker_shutdown_event.set()
+
+    with active_lock:
+
+        for active_data in active_accounts.values():
+
+            fingerprint, stop_event, thread = active_data
+
+            stop_event.set()
+
+    print(
+        "[Exness Worker] Account listeners asked to stop."
+    )
 def main():
 
     print(
