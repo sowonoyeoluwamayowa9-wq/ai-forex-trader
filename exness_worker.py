@@ -252,6 +252,35 @@ def validate_exness_access_point(access_point):
         )
 
     return access_point.rstrip("/")
+def get_cached_exness_access_point(
+    user_id,
+    account_id,
+    api_key,
+    private_key
+):
+
+    cache_key = (str(user_id), str(account_id))
+
+    with access_point_lock:
+        cached = access_point_cache.get(cache_key)
+
+    if cached:
+        return cached
+
+    access_point = get_exness_access_point(
+        account_id,
+        api_key,
+        private_key
+    )
+
+    access_point = validate_exness_access_point(
+        access_point
+    )
+
+    with access_point_lock:
+        access_point_cache[cache_key] = access_point
+
+    return access_point
 # ==========================================
 # CONNECT TO EXNESS SERVER EVENTS
 # ==========================================
