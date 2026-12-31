@@ -556,6 +556,57 @@ else:
                 "Exness Account ID",
                 key="user_exness_account_id"
             )
+            # Background worker monitoring control
+            try:
+                worker_result = supabase.table(
+                    "user_exness_credentials"
+                ).select(
+                    "worker_enabled"
+                ).eq(
+                    "user_id", user.id
+                ).eq(
+                    "account_id", exness_account_id.strip()
+                ).execute()
+
+                worker_records = worker_result.data or []
+
+                if worker_records:
+                    worker_enabled = bool(
+                        worker_records[0].get("worker_enabled", False)
+                    )
+
+                    worker_choice = st.checkbox(
+                        "Enable Exness Background Monitoring",
+                        value=worker_enabled,
+                        key=f"worker_monitor_{exness_account_id.strip()}",
+                        help="Allows the background worker to monitor Exness account events. This does not enable trading."
+                    )
+
+                    if worker_choice != worker_enabled:
+                        supabase.table(
+                            "user_exness_credentials"
+                        ).update({
+                            "worker_enabled": worker_choice
+                        }).eq(
+                            "user_id", user.id
+                        ).eq(
+                            "account_id", exness_account_id.strip()
+                        ).execute()
+
+                        if worker_choice:
+                            st.success("Background monitoring enabled.")
+                        else:
+                            st.info("Background monitoring disabled.")
+
+                else:
+                    st.info(
+                        "Save your Exness credentials before enabling background monitoring."
+                    )
+
+            except Exception as e:
+                st.error(
+                    f"Could not load worker monitoring setting: {e}"
+                )
 
             st.success("Your saved Exness account details are available.")
 
