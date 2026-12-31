@@ -293,168 +293,200 @@ def listen_to_exness(
     stop_event
 ):
 
-    access_point = get_cached_exness_access_point(
-    user_id,
-    account_id,
-    api_key,
-    private_key
-    )
+    reconnect_delay = 5
+    max_reconnect_delay = 60
 
-    path = (
-        f"/v1/server-events/accounts/"
-        f"{account_id}/ws/events"
-    )
+    while not stop_event.is_set():
 
-    headers = exness_signed_headers(
-        path=path,
-        method="GET",
-        api_key=api_key,
-        private_text=private_key
-    )
+        connection = None
 
-    headers["User-Agent"] = "AI-Forex-Trader-Worker/1.0"
+        try:
 
-    if access_point.startswith("https://"):
-        ws_host = "wss://" + access_point[8:]
-
-    elif access_point.startswith("http://"):
-        ws_host = "ws://" + access_point[7:]
-
-    elif access_point.startswith(("wss://", "ws://")):
-        ws_host = access_point
-
-    else:
-        raise ValueError(
-            "Invalid Exness access point."
-        )
-
-    ws_url = ws_host.rstrip("/") + path
-
-    header_lines = [
-        f"{key}: {value}"
-        for key, value in headers.items()
-    ]
-
-    connection = websocket.create_connection(
-        ws_url,
-        header=header_lines,
-        timeout=30
-    )
-
-    try:
-        connection.send(json.dumps({
-            "id": (
-                str(time.time_ns())
-            ),
-            "subscribe": {
-                "event": "transactions"
-            }
-        }))
-
-        acknowledgement = json.loads(
-            connection.recv()
-        )
-
-        if str(acknowledgement.get("code")) != "200":
-            raise RuntimeError(
-                "Exness subscription was not accepted."
+            access_point = get_cached_exness_access_point(
+                user_id,
+                account_id,
+                api_key,
+                private_key
             )
 
-        print(
-            "[Exness Worker] Transaction subscription accepted."
-        )
-
-        # Subscribe to account balance and equity updates
-        connection.send(json.dumps({
-            "id": str(time.time_ns()),
-            "subscribe": {
-                "event": "account_state"
-            }
-        }))
-
-        account_acknowledgement = json.loads(
-            connection.recv()
-        )
-
-        if str(account_acknowledgement.get("code")) != "200":
-            raise RuntimeError(
-                "Exness account-state subscription was not accepted."
+            path = (
+                f"/v1/server-events/accounts/"
+                f"{account_id}/ws/events"
             )
 
-        print(
-            "[Exness Worker] Account-state subscription accepted."
-        )
+            headers = exness_signed_headers(
+                path=path,
+                method="GET",
+                api_key=api_key,
+                private_text=private_key
+            )
 
-        while not stop_event.is_set():
-            try:
-                message = connection.recv()
+            headers["User-Agent"] = (
+                "AI-Forex-Trader-Worker/1.0"
+            )
 
-                if not message:
-                    raise RuntimeError(
-                        "Exness connection closed."
-                    )
+            if access_point.startswith("https://"):
+                ws_host = "wss://" + access_point[8:]
 
-                event = json.loads(message)
+            elif access_point.startswith("http://"):
+                ws_host = "ws://" + access_point[7:]
 
-                save_exness_event(
-                    user_id,
-                    account_id,
-                    event
+            elif access_point.startswith(("wss://", "ws://")):
+                ws_host = access_point
+
+            else:
+                raise ValueError(
+                    "Invalid Exness access point."
                 )
 
-                event_type = event.get("event_type")
+            ws_url = ws_host.rstrip("/") + path
 
-                if event_type == "trading_state_snapshot":
+            header_lines = [
+                f"{key}: {value}"
+                for key, value in headers.items()
+            ]
 
-                    print(
-                        "[Exness Worker] Trading snapshot received."
+            connection = websocket.create_connection(
+                ws_url,
+                header=header_lines,
+                timeout=30
+            )
+
+            # Subscribe to transaction events
+            connection.send(json.dumps({
+                "id": str(time.time_ns()),
+                "subscribe": {
+                    "event": "transactions"
+                }
+            }))
+
+            acknowledgement = json.loads(
+                connection.recv()
+            )
+
+            if str(acknowledgement.get("code")) != "200":
+                raise RuntimeError(
+                    "Transaction subscription rejected."
+                )
+
+            print(
+                "[Exness Worker] Transaction subscription accepted."
+            )
+
+            # Subscribe to account-state updates
+            connection.send(json.dumps({
+                "id": str(time.time_ns()),
+                "subscribe": {
+                    "event": "account_state"
+                }
+            }))
+
+            account_acknowledgement = json.loads(
+                connection.recv()
+            )
+
+            if str(account_acknowledgement.get("code")) != "200":
+                raise RuntimeError(
+                    "Account-state subscription rejected."
+                )
+
+            print(
+                "[Exness Worker] Account-state subscription accepted."
+            )
+
+            reconnect_delay = 5
+
+            while not stop_event.is_set():
+
+                try:
+
+                    message = connection.recv()
+
+                    if not message:
+                        raise RuntimeError(
+                            "Exness connection closed."
+                        )
+
+                    event = json.loads(message)
+
+                    save_exness_event(
+                        user_id,
+                        account_id,
+                        event
                     )
 
-                elif event_type == "account_state":
+                    event_type = event.get("event_type")
 
-                    payload = event.get("payload", {})
+                    if event_type == "trading_state_snapshot":
 
-                    print(
-                        "[Exness Worker] Account-state update received."
-                    )
+                        print(
+                            "[Exness Worker] Trading snapshot received."
+                        )
 
-                    print(
-                        "Account state:",
-                        json.dumps(payload)
-                    )
+                    elif event_type == "account_state":
 
-                elif event_type == "transaction_event":
+                        print(
+                            "[Exness Worker] Account-state update received."
+                        )
 
-                    operation_id = event.get(
-                        "operation_id"
-                    )
+                    elif event_type == "transaction_event":
 
-                    print(
-                        "[Exness Worker] Transaction event received."
-                    )
+                        print(
+                            "[Exness Worker] Transaction event received."
+                        )
 
-                    print(
-                        "Operation ID:",
-                        operation_id
-                    )
+                        print(
+                            "Operation ID:",
+                            event.get("operation_id")
+                        )
 
-                    print(
-                        "Transaction status:",
-                        event.get("status", "Not supplied")
-                    )
+                        print(
+                            "Transaction status:",
+                            event.get("status", "Not supplied")
+                        )
 
-                else:
+                    else:
 
-                    print(
-                        "[Exness Worker] Event received:",
-                        event_type
-                    )
+                        print(
+                            "[Exness Worker] Event received:",
+                            event_type
+                        )
 
-            except websocket.WebSocketTimeoutException:
-                connection.ping()
+                except websocket.WebSocketTimeoutException:
 
-    finally:
-        connection.close()
+                    connection.ping()
+
+        except Exception as error:
+
+            if not stop_event.is_set():
+
+                print(
+                    "[Exness Worker] Connection interrupted:",
+                    type(error).__name__
+                )
+
+                print(
+                    f"[Exness Worker] Reconnecting in {reconnect_delay} seconds."
+                )
+
+        finally:
+
+            if connection is not None:
+
+                try:
+                    connection.close()
+
+                except Exception:
+                    pass
+
+        if not stop_event.is_set():
+
+            stop_event.wait(reconnect_delay)
+
+            reconnect_delay = min(
+                reconnect_delay * 2,
+                max_reconnect_delay
+            )
 
 
 # ==========================================
