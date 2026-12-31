@@ -678,11 +678,21 @@ def handle_worker_shutdown(signum, frame):
     )
 def main():
 
+    signal.signal(
+        signal.SIGINT,
+        handle_worker_shutdown
+    )
+
+    signal.signal(
+        signal.SIGTERM,
+        handle_worker_shutdown
+    )
+
     print(
         "[Exness Worker] Starting background service."
     )
 
-    while True:
+    while not worker_shutdown_event.is_set():
 
         try:
             records = load_saved_accounts()
@@ -778,7 +788,7 @@ def main():
                 type(error).__name__
             )
 
-        time.sleep(60)
+        worker_shutdown_event.wait(60)
 
 
 if __name__ == "__main__":
