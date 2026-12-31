@@ -789,6 +789,40 @@ def main():
             )
 
         worker_shutdown_event.wait(60)
+            print(
+        "[Exness Worker] Waiting for account listeners to stop."
+    )
+
+    with active_lock:
+
+        for account_key, active_data in list(
+            active_accounts.items()
+        ):
+
+            fingerprint, stop_event, thread = active_data
+
+            stop_event.set()
+
+    for account_key, active_data in list(
+        active_accounts.items()
+    ):
+
+        fingerprint, stop_event, thread = active_data
+
+        thread.join(timeout=35)
+
+        if thread.is_alive():
+            print(
+                "[Exness Worker] Listener is still shutting down."
+            )
+        else:
+            print(
+                "[Exness Worker] Listener stopped."
+            )
+
+    print(
+        "[Exness Worker] Shutdown complete."
+    )
 
 
 if __name__ == "__main__":
