@@ -293,14 +293,11 @@ def listen_to_exness(
     stop_event
 ):
 
-    access_point = get_exness_access_point(
-        account_id,
-        api_key,
-        private_key
-    )
-
-    access_point = validate_exness_access_point(
-        access_point
+    access_point = get_cached_exness_access_point(
+    user_id,
+    account_id,
+    api_key,
+    private_key
     )
 
     path = (
