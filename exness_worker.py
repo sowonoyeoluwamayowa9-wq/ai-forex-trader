@@ -527,6 +527,7 @@ def main():
 
             with active_lock:
 
+                
                 # Request old listeners to stop.
                 for account_key, active_data in list(
                     active_accounts.items()
@@ -543,12 +544,16 @@ def main():
                         or current_data[1] != old_fingerprint
                     ):
                         stop_event.set()
+
                         with access_point_lock:
-                        access_point_cache.pop(account_key, None)
+                            access_point_cache.pop(
+                                account_key, None
+                            )
 
                     # Remove only after the old thread has stopped.
                     if not thread.is_alive():
                         del active_accounts[account_key]
+                        
 
                 # Start listeners only when no old listener remains.
                 for account_key, account_data in current_accounts.items():
