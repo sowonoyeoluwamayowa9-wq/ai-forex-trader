@@ -56,9 +56,22 @@ access_point_lock = threading.Lock()
 # ==========================================
 
 def decrypt_credential(value):
-    return fernet.decrypt(
-        value.encode()
-    ).decode()
+
+    if not value or not isinstance(value, str):
+        raise ValueError(
+            "Invalid encrypted credential."
+        )
+
+    try:
+        return fernet.decrypt(
+            value.encode("utf-8")
+        ).decode("utf-8")
+
+    except Exception:
+        raise ValueError(
+            "Could not decrypt Exness credentials. "
+            "Check the encryption key."
+        )
 def save_exness_event(user_id, account_id, event):
 
     if not isinstance(event, dict):
