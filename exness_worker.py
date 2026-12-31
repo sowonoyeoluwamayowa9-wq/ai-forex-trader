@@ -694,8 +694,8 @@ def main():
 
             with active_lock:
 
-                
-                # Request old listeners to stop.
+                # Stop listeners that are no longer authorised
+                # or whose credentials have changed.
                 for account_key, active_data in list(
                     active_accounts.items()
                 ):
@@ -710,19 +710,20 @@ def main():
                         current_data is None
                         or current_data[1] != old_fingerprint
                     ):
+
                         stop_event.set()
 
                         with access_point_lock:
                             access_point_cache.pop(
-                                account_key, None
+                                account_key,
+                                None
                             )
 
-                    # Remove only after the old thread has stopped.
+                    # Remove only after the listener has stopped.
                     if not thread.is_alive():
                         del active_accounts[account_key]
-                        
 
-                # Start listeners only when no old listener remains.
+                # Start only accounts without an active listener.
                 for account_key, account_data in current_accounts.items():
 
                     if account_key in active_accounts:
