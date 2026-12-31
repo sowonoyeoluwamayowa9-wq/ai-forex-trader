@@ -361,7 +361,28 @@ def listen_to_exness(
             )
 
         print(
-            "[Exness Worker] Subscription accepted."
+            "[Exness Worker] Transaction subscription accepted."
+        )
+
+        # Subscribe to account balance and equity updates
+        connection.send(json.dumps({
+            "id": str(time.time_ns()),
+            "subscribe": {
+                "event": "account_state"
+            }
+        }))
+
+        account_acknowledgement = json.loads(
+            connection.recv()
+        )
+
+        if str(account_acknowledgement.get("code")) != "200":
+            raise RuntimeError(
+                "Exness account-state subscription was not accepted."
+            )
+
+        print(
+            "[Exness Worker] Account-state subscription accepted."
         )
 
         while not stop_event.is_set():
