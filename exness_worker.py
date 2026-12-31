@@ -776,7 +776,7 @@ def main():
                 type(error).__name__
             )
 
-                worker_shutdown_event.wait(60)
+        worker_shutdown_event.wait(60)
 
     print(
         "[Exness Worker] Waiting for account listeners to stop."
