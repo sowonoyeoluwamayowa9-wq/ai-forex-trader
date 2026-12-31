@@ -664,18 +664,6 @@ def handle_worker_shutdown(signum, frame):
     )
 
     worker_shutdown_event.set()
-
-    with active_lock:
-
-        for active_data in active_accounts.values():
-
-            fingerprint, stop_event, thread = active_data
-
-            stop_event.set()
-
-    print(
-        "[Exness Worker] Account listeners asked to stop."
-    )
 def main():
 
     signal.signal(
@@ -790,40 +778,34 @@ def main():
 
         worker_shutdown_event.wait(60)
             print(
-        "[Exness Worker] Waiting for account listeners to stop."
-    )
+                "[Exness Worker] Waiting for account listeners to stop."
+            )
 
-    with active_lock:
+            with active_lock:
 
-        for account_key, active_data in list(
-            active_accounts.items()
-        ):
+                listeners = list(active_accounts.items())
+
+                for account_key, active_data in listeners:
+
+                    fingerprint, stop_event, thread = active_data
+
+                    stop_event.set()
+
+        for account_key, active_data in listeners:
 
             fingerprint, stop_event, thread = active_data
 
-            stop_event.set()
+            thread.join(timeout=35)
 
-    for account_key, active_data in list(
-        active_accounts.items()
-    ):
+            if thread.is_alive():
+                print(
+                    "[Exness Worker] Listener is still shutting down."
+                )
+            else:
+                print(
+                    "[Exness Worker] Listener stopped."
+                )
 
-        fingerprint, stop_event, thread = active_data
-
-        thread.join(timeout=35)
-
-        if thread.is_alive():
-            print(
-                "[Exness Worker] Listener is still shutting down."
-            )
-        else:
-            print(
-                "[Exness Worker] Listener stopped."
-            )
-
-    print(
-        "[Exness Worker] Shutdown complete."
-    )
-
-
-if __name__ == "__main__":
-    main()
+        print(
+            "[Exness Worker] Shutdown complete."
+        )
