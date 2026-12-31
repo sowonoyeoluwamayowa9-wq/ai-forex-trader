@@ -601,7 +601,33 @@ def load_saved_accounts():
         ).execute()
 
         records = result.data or []
-        all_records.extend(records)
+
+        for record in records:
+
+            account_id = str(
+                record.get("account_id") or ""
+            ).strip().lstrip("#")
+
+            if not account_id.isdigit():
+                print(
+                    "[Exness Worker] Skipping invalid account ID."
+                )
+                continue
+
+            if not record.get("api_key_encrypted"):
+                print(
+                    "[Exness Worker] Skipping account with missing API credential."
+                )
+                continue
+
+            if not record.get("private_key_encrypted"):
+                print(
+                    "[Exness Worker] Skipping account with missing private credential."
+                )
+                continue
+
+            record["account_id"] = account_id
+            all_records.append(record)
 
         if len(records) < page_size:
             break
