@@ -535,6 +535,9 @@ def account_listener(record, stop_event):
         record["account_id"]
     ).strip().lstrip("#")
 
+    retry_delay = 10
+    max_retry_delay = 120
+
     print(
         "[Exness Worker] Account listener started."
     )
@@ -542,6 +545,7 @@ def account_listener(record, stop_event):
     while not stop_event.is_set():
 
         try:
+
             api_key = decrypt_credential(
                 record["api_key_encrypted"]
             )
@@ -558,17 +562,27 @@ def account_listener(record, stop_event):
                 stop_event
             )
 
+            retry_delay = 10
+
         except Exception as error:
+
             print(
                 "[Exness Worker] Listener error:",
                 type(error).__name__
             )
 
         if not stop_event.is_set():
+
             print(
-                "[Exness Worker] Reconnecting in 10 seconds."
+                f"[Exness Worker] Reconnecting in {retry_delay} seconds."
             )
-            stop_event.wait(10)
+
+            stop_event.wait(retry_delay)
+
+            retry_delay = min(
+                retry_delay * 2,
+                max_retry_delay
+            )
 
     print(
         "[Exness Worker] Account listener stopped."
