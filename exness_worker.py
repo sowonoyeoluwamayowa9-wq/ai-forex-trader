@@ -424,10 +424,16 @@ def listen_to_exness(
 
                     event = json.loads(message)
 
-                    save_exness_event(
+                    save_success = save_exness_event(
                         user_id,
                         account_id,
                         event
+                    )
+
+                    if not save_success:
+                        print(
+                            "[Exness Worker] WARNING: Event was not saved. "
+                            "Continuing to monitor."
                     )
 
                     event_type = event.get("event_type")
