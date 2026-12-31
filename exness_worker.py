@@ -395,12 +395,32 @@ def listen_to_exness(
                     )
 
                 event = json.loads(message)
-                save_exness_event(user_id, account_id, event)
+
+                save_exness_event(
+                    user_id,
+                    account_id,
+                    event
+                )
+
                 event_type = event.get("event_type")
 
                 if event_type == "trading_state_snapshot":
+
                     print(
                         "[Exness Worker] Trading snapshot received."
+                    )
+
+                elif event_type == "account_state":
+
+                    payload = event.get("payload", {})
+
+                    print(
+                        "[Exness Worker] Account-state update received."
+                    )
+
+                    print(
+                        "Account state:",
+                        json.dumps(payload)
                     )
 
                 elif event_type == "transaction_event":
@@ -408,8 +428,6 @@ def listen_to_exness(
                     operation_id = event.get(
                         "operation_id"
                     )
-
-                    payload = event.get("payload", {})
 
                     print(
                         "[Exness Worker] Transaction event received."
@@ -426,6 +444,7 @@ def listen_to_exness(
                     )
 
                 else:
+
                     print(
                         "[Exness Worker] Event received:",
                         event_type
