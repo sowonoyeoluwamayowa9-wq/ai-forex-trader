@@ -1,0 +1,25 @@
+name: Python Syntax Check
+
+on:
+  push:
+    branches:
+      - multi-user-development
+  pull_request:
+    branches:
+      - multi-user-development
+
+jobs:
+  syntax-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check worker syntax
+        run: python -m py_compile exness_worker.py
