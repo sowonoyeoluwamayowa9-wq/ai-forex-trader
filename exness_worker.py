@@ -7,6 +7,7 @@ import hashlib
 import threading
 import requests
 import websocket
+import signal
 from urllib.parse import urlparse
 
 from cryptography.fernet import Fernet
