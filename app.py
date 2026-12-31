@@ -561,28 +561,36 @@ else:
                 worker_result = supabase.table(
                     "user_exness_credentials"
                 ).select(
-                    "worker_enabled"
+                    "account_id, worker_enabled"
                 ).eq(
                     "user_id", user.id
-                ).eq(
-                    "account_id", exness_account_id.strip()
                 ).execute()
 
-                worker_records = worker_result.data or []
+                worker_record = None
+                entered_id = exness_account_id.strip().lstrip("#")
 
-                if worker_records:
-                    worker_enabled = bool(
-                        worker_records[0].get("worker_enabled", False)
+                for record in (worker_result.data or []):
+                    saved_id = str(
+                        record.get("account_id") or ""
+                    ).strip().lstrip("#")
+
+                    if saved_id == entered_id:
+                        worker_record = record
+                        break
+
+                if worker_record:
+                    saved_enabled = bool(
+                        worker_record.get("worker_enabled", False)
                     )
 
                     worker_choice = st.checkbox(
                         "Enable Exness Background Monitoring",
-                        value=worker_enabled,
-                        key=f"worker_monitor_{exness_account_id.strip()}",
-                        help="Allows the background worker to monitor Exness account events. This does not enable trading."
+                        value=saved_enabled,
+                        key=f"worker_monitor_{entered_id}",
+                        help="Background monitoring only. This does not enable trading."
                     )
 
-                    if worker_choice != worker_enabled:
+                    if worker_choice != saved_enabled:
                         supabase.table(
                             "user_exness_credentials"
                         ).update({
@@ -590,17 +598,17 @@ else:
                         }).eq(
                             "user_id", user.id
                         ).eq(
-                            "account_id", exness_account_id.strip()
+                            "account_id",
+                            worker_record["account_id"]
                         ).execute()
 
-                        if worker_choice:
-                            st.success("Background monitoring enabled.")
-                        else:
-                            st.info("Background monitoring disabled.")
+                        st.success(
+                            "Background monitoring setting updated."
+                        )
 
                 else:
                     st.info(
-                        "Save your Exness credentials before enabling background monitoring."
+                        "No matching saved Exness credentials found."
                     )
 
             except Exception as e:
