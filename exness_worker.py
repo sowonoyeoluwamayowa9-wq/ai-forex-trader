@@ -473,16 +473,35 @@ def account_listener(record, stop_event):
 # LOAD ALL SAVED USER ACCOUNTS
 # ==========================================
 
+
 def load_saved_accounts():
 
-    result = supabase.table(
-        "user_exness_credentials"
-    ).select(
-        "user_id, account_id, "
-        "api_key_encrypted, private_key_encrypted"
-    ).execute()
+    all_records = []
+    page_size = 1000
+    start = 0
 
-    return result.data or []
+    while True:
+
+        result = supabase.table(
+            "user_exness_credentials"
+        ).select(
+            "user_id, account_id, "
+            "api_key_encrypted, private_key_encrypted"
+        ).range(
+            start,
+            start + page_size - 1
+        ).execute()
+
+        records = result.data or []
+        all_records.extend(records)
+
+        if len(records) < page_size:
+            break
+
+        start += page_size
+
+    return all_records
+    
 
 
 # ==========================================
