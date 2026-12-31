@@ -487,6 +487,8 @@ def load_saved_accounts():
         ).select(
             "user_id, account_id, "
             "api_key_encrypted, private_key_encrypted"
+        ).eq(
+            "worker_enabled", True
         ).range(
             start,
             start + page_size - 1
