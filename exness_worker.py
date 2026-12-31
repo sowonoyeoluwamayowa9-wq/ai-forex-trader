@@ -62,12 +62,12 @@ def decrypt_credential(value):
 def save_exness_event(user_id, account_id, event):
 
     if not isinstance(event, dict):
-        return
+        return False
 
     event_type = event.get("event_type")
 
     if not event_type:
-        return
+        return False
 
     canonical_event = json.dumps(
         event,
@@ -98,24 +98,39 @@ def save_exness_event(user_id, account_id, event):
         "event_hash": event_hash
     }
 
-    try:
-        supabase.table(
-            "exness_server_events"
-        ).upsert(
-            event_record,
-            on_conflict="user_id,account_id,event_hash",
-            ignore_duplicates=True
-        ).execute()
+    for attempt in range(1, 4):
 
-        print(
-            "[Exness Worker] Event processed."
-        )
+        try:
 
-    except Exception as error:
-        print(
-            "[Exness Worker] Event save failed:",
-            type(error).__name__
-        )
+            supabase.table(
+                "exness_server_events"
+            ).upsert(
+                event_record,
+                on_conflict="user_id,account_id,event_hash",
+                ignore_duplicates=True
+            ).execute()
+
+            print(
+                "[Exness Worker] Event saved or already recorded."
+            )
+
+            return True
+
+        except Exception as error:
+
+            print(
+                f"[Exness Worker] Save attempt {attempt} failed:",
+                type(error).__name__
+            )
+
+            if attempt < 3:
+                time.sleep(2 * attempt)
+
+    print(
+        "[Exness Worker] Event could not be saved after 3 attempts."
+    )
+
+    return False
 
 # ==========================================
 # EXNESS SIGNING
