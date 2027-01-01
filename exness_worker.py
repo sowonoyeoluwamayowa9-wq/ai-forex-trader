@@ -773,7 +773,7 @@ def main():
 
             print(
                 "[Exness Worker] Account scan failed:",
-                type(error).__name__
+                str(error)
             )
 
         worker_shutdown_event.wait(60)
