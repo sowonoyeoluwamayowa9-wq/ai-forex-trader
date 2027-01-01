@@ -1864,7 +1864,7 @@ else:
                 value="",
                 key="manual_exness_target"
             )
-                if st.button(
+            if st.button(
                     "Review Exness Demo Order",
                     key="review_exness_manual_order"
                 ):
