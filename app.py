@@ -1864,7 +1864,98 @@ else:
                 value="",
                 key="manual_exness_target"
             )
+                if st.button(
+                    "Review Exness Demo Order",
+                    key="review_exness_manual_order"
+                ):
+                    try:
+                        from decimal import Decimal
 
+                        if not all([
+                            exness_entry_price.strip(),
+                            exness_stop_loss.strip(),
+                            exness_take_profit.strip(),
+                            exness_volume.strip()
+                        ]):
+                            raise ValueError(
+                                "Enter the entry price, stop-loss, "
+                                "take-profit and volume."
+                            )
+
+                        entry = Decimal(exness_entry_price)
+                        stop = Decimal(exness_stop_loss)
+                        target = Decimal(exness_take_profit)
+                        volume = Decimal(exness_volume)
+
+                        if not all(
+                            value.is_finite()
+                            for value in [entry, stop, target, volume]
+                        ):
+                            raise ValueError("Enter valid numbers.")
+
+                        if min(entry, stop, target, volume) <= 0:
+                            raise ValueError(
+                                "All prices and volume must be above zero."
+                            )
+
+                        if exness_side == "buy":
+                            if not stop < entry < target:
+                                raise ValueError(
+                                    "For a BUY order: Stop-Loss must be "
+                                    "below Entry, and Take-Profit above Entry."
+                                )
+                        else:
+                            if not target < entry < stop:
+                                raise ValueError(
+                                    "For a SELL order: Take-Profit must be "
+                                    "below Entry, and Stop-Loss above Entry."
+                                )
+
+                        account_data = st.session_state.get(
+                            "exness_account_data"
+                        )
+                        snapshot_data = st.session_state.get(
+                            "exness_snapshot_data"
+                        )
+                        conditions = st.session_state.get(
+                            "exness_instrument_conditions", {}
+                        ).get(exness_pair)
+
+                        if not account_data or not snapshot_data or not conditions:
+                            raise ValueError(
+                                "Connect your Exness demo account first."
+                            )
+
+                        exness_check_order_safety(
+                            account_data,
+                            snapshot_data,
+                            conditions,
+                            exness_volume,
+                            exness_stop_loss,
+                            exness_entry_price,
+                            exness_side,
+                            safety_test_mode=True
+                        )
+
+                        prepared_order = exness_prepare_order(
+                            exness_pair,
+                            exness_side,
+                            exness_volume,
+                            exness_stop_loss,
+                            exness_take_profit
+                        )
+
+                        st.success("Exness demo order passed safety review.")
+                        st.write("Prepared order details:")
+                        st.json(prepared_order)
+                        st.info(
+                            "Review only. No order has been submitted."
+                        )
+
+                    except Exception as order_error:
+                        st.error(
+                            f"Order review failed: {order_error}"
+                        )
             st.info(
                 "Order submission is not connected yet. "
                 "These details are for preparation only."
