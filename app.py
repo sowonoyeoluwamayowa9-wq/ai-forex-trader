@@ -1817,7 +1817,54 @@ else:
                     st.warning(f"Could not load {base}/{quote}")
 
             st.divider()
+            st.subheader("Exness Manual Demo Order")
 
+            st.caption(
+                "Prepare a demo order for review. No trade is submitted here."
+            )
+
+            exness_pair = st.selectbox(
+                "Exness Currency Pair",
+                [
+                    "EURUSD",
+                    "GBPUSD",
+                    "USDJPY",
+                    "NZDUSD",
+                    "AUDUSD",
+                    "USDCHF",
+                    "USDCAD"
+                ],
+                key="manual_exness_pair"
+            )
+
+            exness_side = st.selectbox(
+                "Order Direction",
+                ["buy", "sell"],
+                key="manual_exness_side"
+            )
+
+            exness_volume = st.text_input(
+                "Trade Volume",
+                value="0.01",
+                key="manual_exness_volume"
+            )
+
+            exness_stop_loss = st.text_input(
+                "Stop-Loss Price",
+                value="",
+                key="manual_exness_stop"
+            )
+
+            exness_take_profit = st.text_input(
+                "Take-Profit Price",
+                value="",
+                key="manual_exness_target"
+            )
+
+            st.info(
+                "Order submission is not connected yet. "
+                "These details are for preparation only."
+            )
             st.subheader("🤖 AI Trading Signals")
 
             st.info("Demo analysis only — no real trades are placed.")
