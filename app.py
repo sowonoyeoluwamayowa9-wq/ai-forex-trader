@@ -3425,7 +3425,20 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
                 access_point.rstrip("/"),
                 f"/v1/trading/accounts/{account_id}/snapshot",
                 account_id
-            )    
+            )
+            st.session_state.exness_account_data = account_data
+
+            st.session_state.exness_snapshot_data = snapshot_data
+
+            st.session_state.exness_instrument_conditions = {
+                "EURUSD": eurusd_conditions,
+                "GBPUSD": gbpusd_conditions,
+                "USDJPY": usdjpy_conditions,
+                "NZDUSD": nzdusd_conditions,
+                "AUDUSD": audusd_conditions,
+                "USDCHF": usdchf_conditions,
+                "USDCAD": usdcad_conditions
+            }
             if "exness_balance" not in st.session_state:
                 st.session_state.exness_balance = None
 
