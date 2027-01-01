@@ -1842,7 +1842,11 @@ else:
                 ["buy", "sell"],
                 key="manual_exness_side"
             )
-
+            exness_entry_price = st.text_input(
+                "Entry Price",
+                value="",
+                key="manual_exness_entry"
+            )
             exness_volume = st.text_input(
                 "Trade Volume",
                 value="0.01",
