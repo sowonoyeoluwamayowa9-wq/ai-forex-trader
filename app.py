@@ -3319,6 +3319,111 @@ def exness_build_atr_order_plan(
     }
 
 
+
+def exness_build_dry_run_execution_plan(
+    instrument,
+    signal,
+    trend,
+    confidence,
+    tick,
+    atr,
+    account_data,
+    snapshot_data,
+    instrument_conditions
+):
+    """Build and validate a proposed Exness order without submitting it."""
+    instrument = str(instrument or "").upper().strip()
+    signal = str(signal or "").upper().strip()
+    trend = str(trend or "").upper().strip()
+
+    # Only the two currently supported USD-quoted pairs are eligible.
+    if instrument not in ("EURUSD", "GBPUSD"):
+        raise ValueError(
+            "Dry-run blocked: only EURUSD and GBPUSD are currently supported."
+        )
+
+    if signal not in ("BUY", "SELL"):
+        raise ValueError("Dry-run blocked: AI signal is not BUY or SELL.")
+
+    expected_trend = "UPTREND" if signal == "BUY" else "DOWNTREND"
+    if trend != expected_trend:
+        raise ValueError("Dry-run blocked: AI signal and market trend disagree.")
+
+    try:
+        confidence_value = int(confidence)
+    except (TypeError, ValueError):
+        raise ValueError("Dry-run blocked: invalid AI confidence value.")
+
+    trade_score = 0
+    trade_score += 40
+    if confidence_value >= 70:
+        trade_score += 30
+    elif confidence_value >= 50:
+        trade_score += 20
+    trade_score += 30
+
+    if trade_score < 80:
+        raise ValueError(
+            f"Dry-run blocked: AI score {trade_score}/100 is below 80."
+        )
+
+    if not isinstance(tick, dict):
+        raise ValueError("Dry-run blocked: Exness tick is unavailable.")
+
+    if str(tick.get("instrument", "")).upper() != instrument:
+        raise ValueError("Dry-run blocked: tick instrument does not match.")
+
+    side = signal.lower()
+    entry_field = "ask" if side == "buy" else "bid"
+    entry_price = Decimal(str(tick.get(entry_field) or 0))
+    if not entry_price.is_finite() or entry_price <= 0:
+        raise ValueError("Dry-run blocked: invalid executable tick price.")
+
+    order_plan = exness_build_atr_order_plan(
+        entry_price=entry_price,
+        atr=atr,
+        side=side,
+        equity=snapshot_data.get(
+            "snapshot", snapshot_data
+        ).get("account_state", {}).get("equity", 0),
+        instrument_conditions=instrument_conditions,
+        atr_multiplier=Decimal("1.5"),
+        reward_multiple=Decimal("2")
+    )
+
+    exness_check_order_safety(
+        account_data=account_data,
+        snapshot_data=snapshot_data,
+        instrument_conditions=instrument_conditions,
+        volume=order_plan["volume"],
+        stop_loss_price=order_plan["stop_loss_price"],
+        entry_price=order_plan["entry_price"],
+        side=side,
+        safety_test_mode=True,
+        instrument=instrument
+    )
+
+    order_payload = exness_prepare_order(
+        instrument,
+        side,
+        order_plan["volume"],
+        order_plan["stop_loss_price"],
+        order_plan["take_profit_price"]
+    )
+
+    return {
+        "mode": "DRY_RUN_ONLY",
+        "trade_score": trade_score,
+        "instrument": instrument,
+        "signal": signal,
+        "entry_price_source": entry_field,
+        "tick_timestamp": tick.get("timestamp"),
+        "order_plan": order_plan,
+        "order_payload_preview": order_payload,
+        "order_submitted": False
+    }
+
+
 def exness_prepare_order(
     instrument,
     side,
