@@ -651,7 +651,7 @@ else:
                     except Exception as e:
                         st.error(f"Could not update credentials: {e}")
         if "exness_auto_trading" not in st.session_state:
- def exness_check_order_safety(
+def exness_check_order_safety(
     account_data,
     snapshot_data,
     instrument_conditions,
