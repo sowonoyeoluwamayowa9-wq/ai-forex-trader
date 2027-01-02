@@ -712,6 +712,815 @@ h1, h2, h3 {
 </style>
 """, unsafe_allow_html=True)
 
+def exness_build_atr_order_plan(
+    entry_price,
+    atr,
+    side,
+    equity,
+    instrument_conditions,
+    atr_multiplier=Decimal("1.5"),
+    reward_multiple=Decimal("2")
+):
+    """Build conservative ATR stops/targets and size lots within 1% USD risk."""
+    entry = Decimal(str(entry_price))
+    atr_value = Decimal(str(atr))
+    account_equity = Decimal(str(equity))
+    multiplier = Decimal(str(atr_multiplier))
+    reward = Decimal(str(reward_multiple))
+    side = str(side).lower()
+
+    if side not in ("buy", "sell"):
+        raise ValueError("Invalid trade direction.")
+    values = (entry, atr_value, account_equity, multiplier, reward)
+    if any(not value.is_finite() for value in values):
+        raise ValueError("Non-finite value in ATR order calculation.")
+    if entry <= 0 or atr_value <= 0 or account_equity <= 0:
+        raise ValueError("Entry, ATR and equity must be positive.")
+    if multiplier <= 0 or reward != Decimal("2"):
+        raise ValueError("Invalid stop-loss or risk-reward settings.")
+
+    if instrument_conditions.get("quote_currency") != "USD":
+        raise ValueError("USD risk conversion is not supported for this pair.")
+
+    contract_size = Decimal(str(instrument_conditions.get("contract_size") or 0))
+    minimum = Decimal(str(instrument_conditions.get("volume_min") or 0))
+    maximum = Decimal(str(instrument_conditions.get("volume_max") or 0))
+    step = Decimal(str(instrument_conditions.get("volume_step") or 0))
+    digits = int(instrument_conditions.get("point_digits", -1))
+
+    if (
+        not contract_size.is_finite() or contract_size <= 0
+        or not minimum.is_finite() or not maximum.is_finite()
+        or not step.is_finite() or minimum <= 0
+        or maximum < minimum or step <= 0
+        or digits < 0 or digits > 10
+    ):
+        raise ValueError("Incomplete or invalid Exness instrument conditions.")
+
+    price_unit = Decimal("1").scaleb(-digits)
+    raw_distance = atr_value * multiplier
+    stop_distance = raw_distance.quantize(
+        price_unit, rounding="ROUND_CEILING"
+    )
+    if stop_distance <= 0:
+        raise ValueError("ATR stop distance is below instrument precision.")
+
+    if side == "buy":
+        stop = (entry - stop_distance).quantize(
+            price_unit, rounding="ROUND_FLOOR"
+        )
+        target = (entry + stop_distance * reward).quantize(
+            price_unit, rounding="ROUND_CEILING"
+        )
+    else:
+        stop = (entry + stop_distance).quantize(
+            price_unit, rounding="ROUND_CEILING"
+        )
+        target = (entry - stop_distance * reward).quantize(
+            price_unit, rounding="ROUND_FLOOR"
+        )
+
+    if stop <= 0 or target <= 0:
+        raise ValueError("Calculated stop-loss or take-profit is invalid.")
+
+    actual_stop_distance = abs(entry - stop)
+    max_risk = account_equity * Decimal("0.01")
+    raw_volume = max_risk / (actual_stop_distance * contract_size)
+
+    if raw_volume < minimum:
+        raise ValueError("Minimum permitted lot size would exceed the 1% risk limit.")
+
+    steps = ((raw_volume - minimum) / step).to_integral_value(
+        rounding="ROUND_FLOOR"
+    )
+    volume = minimum + steps * step
+    volume = min(volume, maximum)
+
+    if volume < minimum:
+        raise ValueError("Calculated volume is below the broker minimum.")
+
+    estimated_loss = actual_stop_distance * volume * contract_size
+    if estimated_loss > max_risk:
+        raise ValueError("Calculated volume exceeds the 1% risk limit.")
+
+    return {
+        "entry_price": format(entry, "f"),
+        "stop_loss_price": format(stop, "f"),
+        "take_profit_price": format(target, "f"),
+        "volume": format(volume, "f"),
+        "estimated_max_loss_usd": format(estimated_loss, "f"),
+        "risk_limit_usd": format(max_risk, "f"),
+        "risk_reward": "1:2",
+        "atr_multiplier": format(multiplier, "f")
+    }
+
+
+
+def exness_build_dry_run_execution_plan(
+    instrument,
+    signal,
+    trend,
+    confidence,
+    tick,
+    atr,
+    account_data,
+    snapshot_data,
+    instrument_conditions
+):
+    """Build and validate a proposed Exness order without submitting it."""
+    instrument = str(instrument or "").upper().strip()
+    signal = str(signal or "").upper().strip()
+    trend = str(trend or "").upper().strip()
+
+    # Only the two currently supported USD-quoted pairs are eligible.
+    if instrument not in ("EURUSD", "GBPUSD"):
+        raise ValueError(
+            "Dry-run blocked: only EURUSD and GBPUSD are currently supported."
+        )
+
+    if signal not in ("BUY", "SELL"):
+        raise ValueError("Dry-run blocked: AI signal is not BUY or SELL.")
+
+    expected_trend = "UPTREND" if signal == "BUY" else "DOWNTREND"
+    if trend != expected_trend:
+        raise ValueError("Dry-run blocked: AI signal and market trend disagree.")
+
+    try:
+        confidence_value = int(confidence)
+    except (TypeError, ValueError):
+        raise ValueError("Dry-run blocked: invalid AI confidence value.")
+
+    trade_score = 0
+    trade_score += 40
+    if confidence_value >= 70:
+        trade_score += 30
+    elif confidence_value >= 50:
+        trade_score += 20
+    trade_score += 30
+
+    if trade_score < 80:
+        raise ValueError(
+            f"Dry-run blocked: AI score {trade_score}/100 is below 80."
+        )
+
+    if not isinstance(tick, dict):
+        raise ValueError("Dry-run blocked: Exness tick is unavailable.")
+
+    if str(tick.get("instrument", "")).upper() != instrument:
+        raise ValueError("Dry-run blocked: tick instrument does not match.")
+
+    side = signal.lower()
+    entry_field = "ask" if side == "buy" else "bid"
+    entry_price = Decimal(str(tick.get(entry_field) or 0))
+    if not entry_price.is_finite() or entry_price <= 0:
+        raise ValueError("Dry-run blocked: invalid executable tick price.")
+
+    order_plan = exness_build_atr_order_plan(
+        entry_price=entry_price,
+        atr=atr,
+        side=side,
+        equity=snapshot_data.get(
+            "snapshot", snapshot_data
+        ).get("account_state", {}).get("equity", 0),
+        instrument_conditions=instrument_conditions,
+        atr_multiplier=Decimal("1.5"),
+        reward_multiple=Decimal("2")
+    )
+
+    exness_check_order_safety(
+        account_data=account_data,
+        snapshot_data=snapshot_data,
+        instrument_conditions=instrument_conditions,
+        volume=order_plan["volume"],
+        stop_loss_price=order_plan["stop_loss_price"],
+        entry_price=order_plan["entry_price"],
+        side=side,
+        safety_test_mode=True,
+        instrument=instrument
+    )
+
+    order_payload = exness_prepare_order(
+        instrument,
+        side,
+        order_plan["volume"],
+        order_plan["stop_loss_price"],
+        order_plan["take_profit_price"]
+    )
+
+    return {
+        "mode": "DRY_RUN_ONLY",
+        "trade_score": trade_score,
+        "instrument": instrument,
+        "signal": signal,
+        "entry_price_source": entry_field,
+        "tick_timestamp": tick.get("timestamp"),
+        "order_plan": order_plan,
+        "order_payload_preview": order_payload,
+        "order_submitted": False
+    }
+
+
+def exness_prepare_order(
+    instrument,
+    side,
+    volume,
+    stop_loss_price,
+    take_profit_price
+):
+    payload = {
+        "instrument": str(instrument).upper(),
+        "side": str(side).lower(),
+        "volume": format(Decimal(str(volume)), "f"),
+        "stop_loss_price": format(
+            Decimal(str(stop_loss_price)), "f"
+        ),
+        "take_profit_price": format(
+            Decimal(str(take_profit_price)), "f"
+        ),
+        "comment": "AI Forex Trader - Demo"
+    }
+
+    if payload["side"] not in ["buy", "sell"]:
+        raise ValueError("Invalid order direction.")
+
+    return payload
+    
+import uuid
+
+def exness_create_idempotency_key():
+    return str(uuid.uuid4())
+def exness_open_transaction_stream(host, account_id, timeout=15):
+    """Subscribe to transaction events and wait for the initial state snapshot.
+
+    The returned WebSocket remains open so a later order request can be
+    correlated with its final transaction event. This helper never submits
+    an order.
+    """
+    account_id = str(account_id).strip().lstrip("#")
+    if not account_id.isdigit():
+        raise ValueError("Invalid Exness account ID.")
+
+    credentials = get_exness_credentials(account_id)
+    if not credentials:
+        raise ValueError("No Exness credentials found.")
+
+    path = f"/v1/server-events/accounts/{account_id}/ws/events"
+    headers = exness_signed_headers(
+        path,
+        method="GET",
+        body=b"",
+        idempotency_key="",
+        api_key=credentials["api_key"],
+        private_text=credentials["private_key"]
+    )
+    headers["User-Agent"] = "AI-Forex-Trader/1.0"
+
+    if host.startswith("https://"):
+        ws_host = "wss://" + host[len("https://"):]
+    elif host.startswith("http://"):
+        ws_host = "ws://" + host[len("http://"):]
+    elif host.startswith(("wss://", "ws://")):
+        ws_host = host
+    else:
+        raise ValueError("Invalid Exness access point.")
+
+    connection = None
+    try:
+        connection = websocket.create_connection(
+            ws_host.rstrip("/") + path,
+            header=[f"{key}: {value}" for key, value in headers.items()],
+            timeout=timeout
+        )
+        connection.send(json.dumps({
+            "id": exness_create_idempotency_key(),
+            "subscribe": {"event": "transactions"}
+        }))
+
+        acknowledgement = json.loads(connection.recv())
+        if (
+            not isinstance(acknowledgement, dict)
+            or str(acknowledgement.get("code")) != "200"
+        ):
+            raise ValueError(
+                f"Exness transaction subscription failed: {acknowledgement}"
+            )
+
+        deadline = time.monotonic() + timeout
+        snapshot = None
+        while time.monotonic() < deadline:
+            connection.settimeout(
+                min(2, max(0.2, deadline - time.monotonic()))
+            )
+            try:
+                message = connection.recv()
+            except websocket.WebSocketTimeoutException:
+                continue
+
+            if not message:
+                raise ValueError(
+                    "Exness closed the event stream before its state snapshot."
+                )
+            event = json.loads(message)
+            if (
+                isinstance(event, dict)
+                and event.get("event_type") == "trading_state_snapshot"
+            ):
+                snapshot = event
+                break
+
+        if snapshot is None:
+            raise ValueError(
+                "Timed out waiting for Exness trading-state snapshot."
+            )
+
+        # Exness sends the actual trading state inside the event payload.
+        snapshot_payload = snapshot.get("payload")
+        if not isinstance(snapshot_payload, dict):
+            raise ValueError(
+                "Exness trading-state snapshot has no valid payload."
+            )
+        if not isinstance(snapshot_payload.get("positions"), list):
+            raise ValueError(
+                "Exness snapshot payload does not contain a positions list."
+            )
+        if not isinstance(snapshot_payload.get("account_state"), dict):
+            raise ValueError(
+                "Exness snapshot payload does not contain account state."
+            )
+
+        # Normalize to the shape expected by the existing safety checks.
+        normalized_snapshot = {
+            "event_type": snapshot.get("event_type"),
+            "snapshot": snapshot_payload
+        }
+        return connection, acknowledgement, normalized_snapshot
+
+    except Exception:
+        if connection:
+            connection.close()
+        raise
+
+
+def exness_wait_for_transaction_result(
+    connection,
+    client_request_id=None,
+    operation_id=None,
+    timeout=20
+):
+    """Wait for a final event correlated by request ID OR operation ID."""
+    request_id = str(client_request_id or "").strip()
+    expected_operation = (
+        str(operation_id).strip() if operation_id is not None else ""
+    )
+    if not request_id and not expected_operation:
+        raise ValueError(
+            "A client request ID or Exness operation ID is required."
+        )
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        connection.settimeout(
+            min(2, max(0.2, deadline - time.monotonic()))
+        )
+        try:
+            message = connection.recv()
+        except websocket.WebSocketTimeoutException:
+            continue
+
+        if not message:
+            raise ConnectionError(
+                "Exness event stream closed before the order result arrived."
+            )
+
+        event = json.loads(message)
+        if not isinstance(event, dict):
+            continue
+        if event.get("event_type") != "transaction_event":
+            continue
+
+        received_request = str(event.get("client_request_id") or "").strip()
+        received_operation = str(event.get("operation_id") or "").strip()
+        request_matches = bool(
+            request_id and received_request == request_id
+        )
+        operation_matches = bool(
+            expected_operation and received_operation == expected_operation
+        )
+        if not (request_matches or operation_matches):
+            continue
+
+        status = event.get("status")
+        if status not in ("success", "rejected", "failed"):
+            continue
+        return event
+
+    raise TimeoutError(
+        "No matching final Exness transaction event was received."
+    )
+
+
+def exness_get_checked_operation_status(
+    host,
+    account_id,
+    operation_id,
+    client_request_id=None
+):
+    """Read status and verify the operation belongs to this request."""
+    expected_operation = str(operation_id).strip()
+    result = exness_get_operation_status(
+        host, account_id, expected_operation
+    )
+    if not isinstance(result, dict):
+        raise ValueError("Exness returned an invalid operation status response.")
+
+    returned_operation = str(result.get("operation_id") or "").strip()
+    if returned_operation != expected_operation:
+        raise ValueError("Exness operation status ID did not match the request.")
+
+    returned_request = str(result.get("client_request_id") or "").strip()
+    expected_request = str(client_request_id or "").strip()
+    if expected_request and returned_request and returned_request != expected_request:
+        raise ValueError("Exness operation status request ID did not match.")
+
+    status = result.get("status")
+    if status not in ("pending", "confirmed", "rejected", "failed"):
+        raise ValueError("Exness returned an unknown operation status.")
+    return result
+
+
+def exness_resolve_order_result(
+    connection,
+    host,
+    account_id,
+    client_request_id,
+    operation_id=None,
+    event_timeout=20,
+    poll_timeout=20,
+    poll_interval=2
+):
+    """Resolve an ACK using its event, then operation-status fallback.
+
+    This function never submits or retries an order.
+    """
+    request_id = str(client_request_id or "").strip()
+    operation = str(operation_id or "").strip()
+    if not request_id:
+        raise ValueError("The original idempotency key is required.")
+    if poll_interval <= 0 or poll_timeout < 0:
+        raise ValueError("Invalid operation-status polling settings.")
+
+    try:
+        event = exness_wait_for_transaction_result(
+            connection,
+            client_request_id=request_id,
+            operation_id=operation or None,
+            timeout=event_timeout
+        )
+        return {"source": "transaction_event", "result": event}
+    except Exception as event_error:
+        if not operation:
+            raise TimeoutError(
+                "No matching transaction event and no operation ID "
+                "is available for status recovery. Do not retry the order."
+            ) from event_error
+
+    deadline = time.monotonic() + poll_timeout
+    last_status = None
+    while True:
+        last_status = exness_get_checked_operation_status(
+            host,
+            account_id,
+            operation,
+            client_request_id=request_id
+        )
+        status = last_status["status"]
+        if status in ("confirmed", "rejected", "failed"):
+            return {
+                "source": "operation_status",
+                "result": last_status
+            }
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(min(poll_interval, max(0, deadline - time.monotonic())))
+
+    raise TimeoutError(
+        "Exness still reports the operation as pending. "
+        "Reconcile the account snapshot and do not submit the order again."
+    )
+
+
+
+def exness_post_request(host, path, payload, idempotency_key, account_id):
+    body = json.dumps(
+        payload,
+        separators=(",", ":")
+    )
+
+    credentials = get_exness_credentials(account_id)
+
+    if not credentials:
+        raise ValueError("No Exness credentials found for this account.")
+
+    headers = exness_signed_headers(
+        path,
+        method="POST",
+        body=body,
+        idempotency_key=idempotency_key,
+        api_key=credentials["api_key"],
+        private_text=credentials["private_key"]
+    )
+
+    headers["Content-Type"] = "application/json"
+    headers["Accept"] = "application/json"
+    headers["User-Agent"] = "AI-Forex-Trader/1.0"
+
+    response = requests.post(
+        host + path,
+        data=body.encode("utf-8"),
+        headers=headers,
+        timeout=15,
+        allow_redirects=False
+    )
+
+    if response.status_code != 202:
+        raise ValueError(
+            f"Exness POST returned HTTP "
+            f"{response.status_code}: {response.text}"
+        )
+
+    try:
+        response_data = response.json()
+    except ValueError:
+        raise ValueError("Exness returned an invalid JSON acknowledgement.")
+
+    if not isinstance(response_data, dict):
+        raise ValueError("Exness returned an unexpected acknowledgement.")
+
+    if response_data.get("status") != "accepted":
+        raise ValueError("Exness did not confirm that the request was accepted.")
+
+    operation_id = response_data.get("operation_id")
+
+    if operation_id is not None:
+        operation_id = str(operation_id)
+
+        if (
+            not operation_id.isdigit()
+            or len(operation_id) > 20
+            or int(operation_id) > 18446744073709551615
+        ):
+            raise ValueError("Exness returned an invalid operation ID.")
+
+        response_data["operation_id"] = operation_id
+
+    return response_data
+
+
+def exness_check_order_safety(
+    account_data,
+    snapshot_data,
+    instrument_conditions,
+    volume,
+    stop_loss_price,
+    entry_price,
+    side,
+    safety_test_mode=False,
+    instrument=None
+):
+    # Demo account only
+    if account_data.get("is_demo") is not True:
+        raise ValueError(
+            "Trading blocked: Demo account required."
+        )
+
+    # Automatic trading must be ON
+    if (
+        not st.session_state.get("exness_auto_trading", False)
+        and safety_test_mode is not True
+    ):
+        raise ValueError(
+            "Trading blocked: Automatic trading is OFF."
+    )
+
+    # Check account trading status
+    settings = account_data.get("settings", {})
+
+    if settings.get("trade_mode") != "enabled":
+        raise ValueError("Trading blocked: Account trading is disabled.")
+    if instrument_conditions.get("trade_mode") != "enabled":
+        raise ValueError(
+            "Trading blocked: Exness has disabled this instrument."
+        )
+
+# Check Exness weekly trading sessions (UTC)
+    trade_sessions = instrument_conditions.get("trade_sessions")
+
+    if not isinstance(trade_sessions, list) or not trade_sessions:
+        raise ValueError(
+            "Trading blocked: Trading schedule unavailable."
+        )
+
+    now_utc = datetime.now(timezone.utc)
+
+    day_numbers = {
+        "Mon": 0,
+        "Tue": 1,
+        "Wed": 2,
+        "Thu": 3,
+        "Fri": 4,
+        "Sat": 5,
+        "Sun": 6
+    }
+
+    current_minute = (
+        now_utc.weekday() * 1440
+        + now_utc.hour * 60
+        + now_utc.minute
+    )
+    session_is_open = False
+    valid_sessions = 0
+
+    for session in trade_sessions:
+        if not isinstance(session, dict):
+            continue
+
+        if session.get("trade_mode") != "enabled":
+            continue
+
+        start = session.get("week_start_time", "")
+        end = session.get("week_end_time", "")
+
+        try:
+            start_day, start_time = start.split(",", 1)
+            end_day, end_time = end.split(",", 1)
+
+            start_day_number = day_numbers[start_day.strip()]
+            end_day_number = day_numbers[end_day.strip()]
+
+            start_clock = datetime.strptime(
+                start_time.strip(), "%H:%M:%S"
+            )
+
+            end_clock = datetime.strptime(
+                end_time.strip(), "%H:%M:%S"
+            )
+
+            start_minute = (
+                start_day_number * 1440
+                + start_clock.hour * 60
+                + start_clock.minute
+            )
+
+            end_minute = (
+                end_day_number * 1440
+                + end_clock.hour * 60
+                + end_clock.minute
+            )
+
+            valid_sessions += 1
+
+            if start_minute <= end_minute:
+                if start_minute <= current_minute <= end_minute:
+                    session_is_open = True
+                    break
+            else:
+                if (
+                    current_minute >= start_minute
+                    or current_minute <= end_minute
+                ):
+                    session_is_open = True
+                    break
+
+        except (ValueError, KeyError, AttributeError):
+            continue
+
+    if valid_sessions == 0:
+        raise ValueError(
+            "Trading blocked: No valid enabled sessions found."
+        )
+
+    if not session_is_open:
+        raise ValueError(
+            "Trading blocked: Outside Exness trading hours."
+        )
+
+    # Verify open positions
+    snapshot = snapshot_data.get("snapshot", snapshot_data)
+    positions = snapshot.get("positions")
+
+    if not isinstance(positions, list):
+        raise ValueError("Cannot verify open positions.")
+
+    if len(positions) >= 3:
+        raise ValueError("Maximum 3 open positions reached.")
+
+    requested_instrument = str(instrument or "").upper().strip()
+    if not requested_instrument:
+        raise ValueError("Cannot verify requested instrument for duplicate-position check.")
+    for position in positions:
+        if not isinstance(position, dict):
+            raise ValueError("Cannot verify an existing open position.")
+        open_instrument = str(position.get("instrument", "")).upper().strip()
+        if open_instrument == requested_instrument:
+            raise ValueError(
+                f"Trade blocked: An open {requested_instrument} position already exists."
+            )
+    # Verify equity and daily loss
+    account_state = snapshot.get("account_state", {})
+    current_equity = Decimal(str(account_state.get("equity", 0)))
+
+    starting_equity = Decimal(str(
+        st.session_state.get("exness_daily_starting_equity", 0)
+    ))
+
+    if starting_equity <= 0 or current_equity <= 0:
+        raise ValueError("Cannot verify account equity.")
+
+    daily_loss = starting_equity - current_equity
+
+    if daily_loss >= starting_equity * Decimal("0.05"):
+        raise ValueError("5% daily loss limit reached.")
+
+    # Validate actual instrument volume limits
+    minimum = Decimal(str(instrument_conditions.get("volume_min") or 0))
+    maximum = Decimal(str(instrument_conditions.get("volume_max") or 0))
+    step = Decimal(str(instrument_conditions.get("volume_step") or 0))
+    requested_volume = Decimal(str(volume))
+
+    if minimum <= 0 or maximum <= 0 or step <= 0:
+        raise ValueError("Instrument volume conditions unavailable.")
+
+    if requested_volume < minimum or requested_volume > maximum:
+        raise ValueError("Volume outside permitted instrument limits.")
+
+    if (requested_volume - minimum) % step != 0:
+        raise ValueError("Invalid instrument volume increment.")
+
+    # Validate stop-loss and entry price
+    stop = Decimal(str(stop_loss_price))
+    entry = Decimal(str(entry_price))
+
+    if stop <= 0 or entry <= 0:
+        raise ValueError("Invalid entry or stop-loss price.")
+
+    if side == "buy" and stop >= entry:
+        raise ValueError("BUY stop-loss must be below entry price.")
+
+    if side == "sell" and stop <= entry:
+        raise ValueError("SELL stop-loss must be above entry price.")
+
+    if side not in ["buy", "sell"]:
+        raise ValueError("Invalid trade direction.")
+    # Maximum 1% risk per trade
+    contract_size = Decimal(str(
+        instrument_conditions.get("contract_size") or 0
+    ))
+
+    quote_currency = instrument_conditions.get(
+        "quote_currency"
+    )
+
+    if quote_currency != "USD":
+        raise ValueError(
+            "Trading blocked: USD risk conversion is not yet supported for this pair."
+        )
+
+    if (
+        not contract_size.is_finite()
+        or contract_size <= 0
+        or not entry.is_finite()
+        or not stop.is_finite()
+        or not requested_volume.is_finite()
+    ):
+        raise ValueError("Invalid risk calculation values.")
+
+    potential_loss = (
+        abs(entry - stop)
+        * requested_volume
+        * contract_size
+    )
+
+    maximum_risk = current_equity * Decimal("0.01")
+
+    if potential_loss > maximum_risk:
+        raise ValueError(
+            f"Trade blocked: Potential loss ${potential_loss:.2f} "
+            f"exceeds the 1% risk limit of ${maximum_risk:.2f}."
+        )
+
+    # Validate price precision
+    digits = int(instrument_conditions.get("point_digits", 0))
+
+    if max(0, -stop.as_tuple().exponent) > digits:
+        raise ValueError("Stop-loss price precision is invalid.")
+
+    if max(0, -entry.as_tuple().exponent) > digits:
+        raise ValueError("Entry price precision is invalid.")
+
+    return True
+
+
+
 st.title("📈 AI Forex Trader")
 st.caption("Your automated Forex trading platform")
 
@@ -2273,814 +3082,6 @@ else:
                 "Order submission is not connected yet. "
                 "These details are for preparation only."
             )
-def exness_build_atr_order_plan(
-    entry_price,
-    atr,
-    side,
-    equity,
-    instrument_conditions,
-    atr_multiplier=Decimal("1.5"),
-    reward_multiple=Decimal("2")
-):
-    """Build conservative ATR stops/targets and size lots within 1% USD risk."""
-    entry = Decimal(str(entry_price))
-    atr_value = Decimal(str(atr))
-    account_equity = Decimal(str(equity))
-    multiplier = Decimal(str(atr_multiplier))
-    reward = Decimal(str(reward_multiple))
-    side = str(side).lower()
-
-    if side not in ("buy", "sell"):
-        raise ValueError("Invalid trade direction.")
-    values = (entry, atr_value, account_equity, multiplier, reward)
-    if any(not value.is_finite() for value in values):
-        raise ValueError("Non-finite value in ATR order calculation.")
-    if entry <= 0 or atr_value <= 0 or account_equity <= 0:
-        raise ValueError("Entry, ATR and equity must be positive.")
-    if multiplier <= 0 or reward != Decimal("2"):
-        raise ValueError("Invalid stop-loss or risk-reward settings.")
-
-    if instrument_conditions.get("quote_currency") != "USD":
-        raise ValueError("USD risk conversion is not supported for this pair.")
-
-    contract_size = Decimal(str(instrument_conditions.get("contract_size") or 0))
-    minimum = Decimal(str(instrument_conditions.get("volume_min") or 0))
-    maximum = Decimal(str(instrument_conditions.get("volume_max") or 0))
-    step = Decimal(str(instrument_conditions.get("volume_step") or 0))
-    digits = int(instrument_conditions.get("point_digits", -1))
-
-    if (
-        not contract_size.is_finite() or contract_size <= 0
-        or not minimum.is_finite() or not maximum.is_finite()
-        or not step.is_finite() or minimum <= 0
-        or maximum < minimum or step <= 0
-        or digits < 0 or digits > 10
-    ):
-        raise ValueError("Incomplete or invalid Exness instrument conditions.")
-
-    price_unit = Decimal("1").scaleb(-digits)
-    raw_distance = atr_value * multiplier
-    stop_distance = raw_distance.quantize(
-        price_unit, rounding="ROUND_CEILING"
-    )
-    if stop_distance <= 0:
-        raise ValueError("ATR stop distance is below instrument precision.")
-
-    if side == "buy":
-        stop = (entry - stop_distance).quantize(
-            price_unit, rounding="ROUND_FLOOR"
-        )
-        target = (entry + stop_distance * reward).quantize(
-            price_unit, rounding="ROUND_CEILING"
-        )
-    else:
-        stop = (entry + stop_distance).quantize(
-            price_unit, rounding="ROUND_CEILING"
-        )
-        target = (entry - stop_distance * reward).quantize(
-            price_unit, rounding="ROUND_FLOOR"
-        )
-
-    if stop <= 0 or target <= 0:
-        raise ValueError("Calculated stop-loss or take-profit is invalid.")
-
-    actual_stop_distance = abs(entry - stop)
-    max_risk = account_equity * Decimal("0.01")
-    raw_volume = max_risk / (actual_stop_distance * contract_size)
-
-    if raw_volume < minimum:
-        raise ValueError("Minimum permitted lot size would exceed the 1% risk limit.")
-
-    steps = ((raw_volume - minimum) / step).to_integral_value(
-        rounding="ROUND_FLOOR"
-    )
-    volume = minimum + steps * step
-    volume = min(volume, maximum)
-
-    if volume < minimum:
-        raise ValueError("Calculated volume is below the broker minimum.")
-
-    estimated_loss = actual_stop_distance * volume * contract_size
-    if estimated_loss > max_risk:
-        raise ValueError("Calculated volume exceeds the 1% risk limit.")
-
-    return {
-        "entry_price": format(entry, "f"),
-        "stop_loss_price": format(stop, "f"),
-        "take_profit_price": format(target, "f"),
-        "volume": format(volume, "f"),
-        "estimated_max_loss_usd": format(estimated_loss, "f"),
-        "risk_limit_usd": format(max_risk, "f"),
-        "risk_reward": "1:2",
-        "atr_multiplier": format(multiplier, "f")
-    }
-
-
-
-def exness_build_dry_run_execution_plan(
-    instrument,
-    signal,
-    trend,
-    confidence,
-    tick,
-    atr,
-    account_data,
-    snapshot_data,
-    instrument_conditions
-):
-    """Build and validate a proposed Exness order without submitting it."""
-    instrument = str(instrument or "").upper().strip()
-    signal = str(signal or "").upper().strip()
-    trend = str(trend or "").upper().strip()
-
-    # Only the two currently supported USD-quoted pairs are eligible.
-    if instrument not in ("EURUSD", "GBPUSD"):
-        raise ValueError(
-            "Dry-run blocked: only EURUSD and GBPUSD are currently supported."
-        )
-
-    if signal not in ("BUY", "SELL"):
-        raise ValueError("Dry-run blocked: AI signal is not BUY or SELL.")
-
-    expected_trend = "UPTREND" if signal == "BUY" else "DOWNTREND"
-    if trend != expected_trend:
-        raise ValueError("Dry-run blocked: AI signal and market trend disagree.")
-
-    try:
-        confidence_value = int(confidence)
-    except (TypeError, ValueError):
-        raise ValueError("Dry-run blocked: invalid AI confidence value.")
-
-    trade_score = 0
-    trade_score += 40
-    if confidence_value >= 70:
-        trade_score += 30
-    elif confidence_value >= 50:
-        trade_score += 20
-    trade_score += 30
-
-    if trade_score < 80:
-        raise ValueError(
-            f"Dry-run blocked: AI score {trade_score}/100 is below 80."
-        )
-
-    if not isinstance(tick, dict):
-        raise ValueError("Dry-run blocked: Exness tick is unavailable.")
-
-    if str(tick.get("instrument", "")).upper() != instrument:
-        raise ValueError("Dry-run blocked: tick instrument does not match.")
-
-    side = signal.lower()
-    entry_field = "ask" if side == "buy" else "bid"
-    entry_price = Decimal(str(tick.get(entry_field) or 0))
-    if not entry_price.is_finite() or entry_price <= 0:
-        raise ValueError("Dry-run blocked: invalid executable tick price.")
-
-    order_plan = exness_build_atr_order_plan(
-        entry_price=entry_price,
-        atr=atr,
-        side=side,
-        equity=snapshot_data.get(
-            "snapshot", snapshot_data
-        ).get("account_state", {}).get("equity", 0),
-        instrument_conditions=instrument_conditions,
-        atr_multiplier=Decimal("1.5"),
-        reward_multiple=Decimal("2")
-    )
-
-    exness_check_order_safety(
-        account_data=account_data,
-        snapshot_data=snapshot_data,
-        instrument_conditions=instrument_conditions,
-        volume=order_plan["volume"],
-        stop_loss_price=order_plan["stop_loss_price"],
-        entry_price=order_plan["entry_price"],
-        side=side,
-        safety_test_mode=True,
-        instrument=instrument
-    )
-
-    order_payload = exness_prepare_order(
-        instrument,
-        side,
-        order_plan["volume"],
-        order_plan["stop_loss_price"],
-        order_plan["take_profit_price"]
-    )
-
-    return {
-        "mode": "DRY_RUN_ONLY",
-        "trade_score": trade_score,
-        "instrument": instrument,
-        "signal": signal,
-        "entry_price_source": entry_field,
-        "tick_timestamp": tick.get("timestamp"),
-        "order_plan": order_plan,
-        "order_payload_preview": order_payload,
-        "order_submitted": False
-    }
-
-
-def exness_prepare_order(
-    instrument,
-    side,
-    volume,
-    stop_loss_price,
-    take_profit_price
-):
-    payload = {
-        "instrument": str(instrument).upper(),
-        "side": str(side).lower(),
-        "volume": format(Decimal(str(volume)), "f"),
-        "stop_loss_price": format(
-            Decimal(str(stop_loss_price)), "f"
-        ),
-        "take_profit_price": format(
-            Decimal(str(take_profit_price)), "f"
-        ),
-        "comment": "AI Forex Trader - Demo"
-    }
-
-    if payload["side"] not in ["buy", "sell"]:
-        raise ValueError("Invalid order direction.")
-
-    return payload
-    
-import uuid
-
-def exness_create_idempotency_key():
-    return str(uuid.uuid4())
-def exness_open_transaction_stream(host, account_id, timeout=15):
-    """Subscribe to transaction events and wait for the initial state snapshot.
-
-    The returned WebSocket remains open so a later order request can be
-    correlated with its final transaction event. This helper never submits
-    an order.
-    """
-    account_id = str(account_id).strip().lstrip("#")
-    if not account_id.isdigit():
-        raise ValueError("Invalid Exness account ID.")
-
-    credentials = get_exness_credentials(account_id)
-    if not credentials:
-        raise ValueError("No Exness credentials found.")
-
-    path = f"/v1/server-events/accounts/{account_id}/ws/events"
-    headers = exness_signed_headers(
-        path,
-        method="GET",
-        body=b"",
-        idempotency_key="",
-        api_key=credentials["api_key"],
-        private_text=credentials["private_key"]
-    )
-    headers["User-Agent"] = "AI-Forex-Trader/1.0"
-
-    if host.startswith("https://"):
-        ws_host = "wss://" + host[len("https://"):]
-    elif host.startswith("http://"):
-        ws_host = "ws://" + host[len("http://"):]
-    elif host.startswith(("wss://", "ws://")):
-        ws_host = host
-    else:
-        raise ValueError("Invalid Exness access point.")
-
-    connection = None
-    try:
-        connection = websocket.create_connection(
-            ws_host.rstrip("/") + path,
-            header=[f"{key}: {value}" for key, value in headers.items()],
-            timeout=timeout
-        )
-        connection.send(json.dumps({
-            "id": exness_create_idempotency_key(),
-            "subscribe": {"event": "transactions"}
-        }))
-
-        acknowledgement = json.loads(connection.recv())
-        if (
-            not isinstance(acknowledgement, dict)
-            or str(acknowledgement.get("code")) != "200"
-        ):
-            raise ValueError(
-                f"Exness transaction subscription failed: {acknowledgement}"
-            )
-
-        deadline = time.monotonic() + timeout
-        snapshot = None
-        while time.monotonic() < deadline:
-            connection.settimeout(
-                min(2, max(0.2, deadline - time.monotonic()))
-            )
-            try:
-                message = connection.recv()
-            except websocket.WebSocketTimeoutException:
-                continue
-
-            if not message:
-                raise ValueError(
-                    "Exness closed the event stream before its state snapshot."
-                )
-            event = json.loads(message)
-            if (
-                isinstance(event, dict)
-                and event.get("event_type") == "trading_state_snapshot"
-            ):
-                snapshot = event
-                break
-
-        if snapshot is None:
-            raise ValueError(
-                "Timed out waiting for Exness trading-state snapshot."
-            )
-
-        # Exness sends the actual trading state inside the event payload.
-        snapshot_payload = snapshot.get("payload")
-        if not isinstance(snapshot_payload, dict):
-            raise ValueError(
-                "Exness trading-state snapshot has no valid payload."
-            )
-        if not isinstance(snapshot_payload.get("positions"), list):
-            raise ValueError(
-                "Exness snapshot payload does not contain a positions list."
-            )
-        if not isinstance(snapshot_payload.get("account_state"), dict):
-            raise ValueError(
-                "Exness snapshot payload does not contain account state."
-            )
-
-        # Normalize to the shape expected by the existing safety checks.
-        normalized_snapshot = {
-            "event_type": snapshot.get("event_type"),
-            "snapshot": snapshot_payload
-        }
-        return connection, acknowledgement, normalized_snapshot
-
-    except Exception:
-        if connection:
-            connection.close()
-        raise
-
-
-def exness_wait_for_transaction_result(
-    connection,
-    client_request_id=None,
-    operation_id=None,
-    timeout=20
-):
-    """Wait for a final event correlated by request ID OR operation ID."""
-    request_id = str(client_request_id or "").strip()
-    expected_operation = (
-        str(operation_id).strip() if operation_id is not None else ""
-    )
-    if not request_id and not expected_operation:
-        raise ValueError(
-            "A client request ID or Exness operation ID is required."
-        )
-
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        connection.settimeout(
-            min(2, max(0.2, deadline - time.monotonic()))
-        )
-        try:
-            message = connection.recv()
-        except websocket.WebSocketTimeoutException:
-            continue
-
-        if not message:
-            raise ConnectionError(
-                "Exness event stream closed before the order result arrived."
-            )
-
-        event = json.loads(message)
-        if not isinstance(event, dict):
-            continue
-        if event.get("event_type") != "transaction_event":
-            continue
-
-        received_request = str(event.get("client_request_id") or "").strip()
-        received_operation = str(event.get("operation_id") or "").strip()
-        request_matches = bool(
-            request_id and received_request == request_id
-        )
-        operation_matches = bool(
-            expected_operation and received_operation == expected_operation
-        )
-        if not (request_matches or operation_matches):
-            continue
-
-        status = event.get("status")
-        if status not in ("success", "rejected", "failed"):
-            continue
-        return event
-
-    raise TimeoutError(
-        "No matching final Exness transaction event was received."
-    )
-
-
-def exness_get_checked_operation_status(
-    host,
-    account_id,
-    operation_id,
-    client_request_id=None
-):
-    """Read status and verify the operation belongs to this request."""
-    expected_operation = str(operation_id).strip()
-    result = exness_get_operation_status(
-        host, account_id, expected_operation
-    )
-    if not isinstance(result, dict):
-        raise ValueError("Exness returned an invalid operation status response.")
-
-    returned_operation = str(result.get("operation_id") or "").strip()
-    if returned_operation != expected_operation:
-        raise ValueError("Exness operation status ID did not match the request.")
-
-    returned_request = str(result.get("client_request_id") or "").strip()
-    expected_request = str(client_request_id or "").strip()
-    if expected_request and returned_request and returned_request != expected_request:
-        raise ValueError("Exness operation status request ID did not match.")
-
-    status = result.get("status")
-    if status not in ("pending", "confirmed", "rejected", "failed"):
-        raise ValueError("Exness returned an unknown operation status.")
-    return result
-
-
-def exness_resolve_order_result(
-    connection,
-    host,
-    account_id,
-    client_request_id,
-    operation_id=None,
-    event_timeout=20,
-    poll_timeout=20,
-    poll_interval=2
-):
-    """Resolve an ACK using its event, then operation-status fallback.
-
-    This function never submits or retries an order.
-    """
-    request_id = str(client_request_id or "").strip()
-    operation = str(operation_id or "").strip()
-    if not request_id:
-        raise ValueError("The original idempotency key is required.")
-    if poll_interval <= 0 or poll_timeout < 0:
-        raise ValueError("Invalid operation-status polling settings.")
-
-    try:
-        event = exness_wait_for_transaction_result(
-            connection,
-            client_request_id=request_id,
-            operation_id=operation or None,
-            timeout=event_timeout
-        )
-        return {"source": "transaction_event", "result": event}
-    except Exception as event_error:
-        if not operation:
-            raise TimeoutError(
-                "No matching transaction event and no operation ID "
-                "is available for status recovery. Do not retry the order."
-            ) from event_error
-
-    deadline = time.monotonic() + poll_timeout
-    last_status = None
-    while True:
-        last_status = exness_get_checked_operation_status(
-            host,
-            account_id,
-            operation,
-            client_request_id=request_id
-        )
-        status = last_status["status"]
-        if status in ("confirmed", "rejected", "failed"):
-            return {
-                "source": "operation_status",
-                "result": last_status
-            }
-        if time.monotonic() >= deadline:
-            break
-        time.sleep(min(poll_interval, max(0, deadline - time.monotonic())))
-
-    raise TimeoutError(
-        "Exness still reports the operation as pending. "
-        "Reconcile the account snapshot and do not submit the order again."
-    )
-
-
-
-def exness_post_request(host, path, payload, idempotency_key, account_id):
-    body = json.dumps(
-        payload,
-        separators=(",", ":")
-    )
-
-    credentials = get_exness_credentials(account_id)
-
-    if not credentials:
-        raise ValueError("No Exness credentials found for this account.")
-
-    headers = exness_signed_headers(
-        path,
-        method="POST",
-        body=body,
-        idempotency_key=idempotency_key,
-        api_key=credentials["api_key"],
-        private_text=credentials["private_key"]
-    )
-
-    headers["Content-Type"] = "application/json"
-    headers["Accept"] = "application/json"
-    headers["User-Agent"] = "AI-Forex-Trader/1.0"
-
-    response = requests.post(
-        host + path,
-        data=body.encode("utf-8"),
-        headers=headers,
-        timeout=15,
-        allow_redirects=False
-    )
-
-    if response.status_code != 202:
-        raise ValueError(
-            f"Exness POST returned HTTP "
-            f"{response.status_code}: {response.text}"
-        )
-
-    try:
-        response_data = response.json()
-    except ValueError:
-        raise ValueError("Exness returned an invalid JSON acknowledgement.")
-
-    if not isinstance(response_data, dict):
-        raise ValueError("Exness returned an unexpected acknowledgement.")
-
-    if response_data.get("status") != "accepted":
-        raise ValueError("Exness did not confirm that the request was accepted.")
-
-    operation_id = response_data.get("operation_id")
-
-    if operation_id is not None:
-        operation_id = str(operation_id)
-
-        if (
-            not operation_id.isdigit()
-            or len(operation_id) > 20
-            or int(operation_id) > 18446744073709551615
-        ):
-            raise ValueError("Exness returned an invalid operation ID.")
-
-        response_data["operation_id"] = operation_id
-
-    return response_data
-
-
-def exness_check_order_safety(
-    account_data,
-    snapshot_data,
-    instrument_conditions,
-    volume,
-    stop_loss_price,
-    entry_price,
-    side,
-    safety_test_mode=False,
-    instrument=None
-):
-    # Demo account only
-    if account_data.get("is_demo") is not True:
-        raise ValueError(
-            "Trading blocked: Demo account required."
-        )
-
-    # Automatic trading must be ON
-    if (
-        not st.session_state.get("exness_auto_trading", False)
-        and safety_test_mode is not True
-    ):
-        raise ValueError(
-            "Trading blocked: Automatic trading is OFF."
-    )
-
-    # Check account trading status
-    settings = account_data.get("settings", {})
-
-    if settings.get("trade_mode") != "enabled":
-        raise ValueError("Trading blocked: Account trading is disabled.")
-    if instrument_conditions.get("trade_mode") != "enabled":
-        raise ValueError(
-            "Trading blocked: Exness has disabled this instrument."
-        )
-
-# Check Exness weekly trading sessions (UTC)
-    trade_sessions = instrument_conditions.get("trade_sessions")
-
-    if not isinstance(trade_sessions, list) or not trade_sessions:
-        raise ValueError(
-            "Trading blocked: Trading schedule unavailable."
-        )
-
-    now_utc = datetime.now(timezone.utc)
-
-    day_numbers = {
-        "Mon": 0,
-        "Tue": 1,
-        "Wed": 2,
-        "Thu": 3,
-        "Fri": 4,
-        "Sat": 5,
-        "Sun": 6
-    }
-
-    current_minute = (
-        now_utc.weekday() * 1440
-        + now_utc.hour * 60
-        + now_utc.minute
-    )
-    session_is_open = False
-    valid_sessions = 0
-
-    for session in trade_sessions:
-        if not isinstance(session, dict):
-            continue
-
-        if session.get("trade_mode") != "enabled":
-            continue
-
-        start = session.get("week_start_time", "")
-        end = session.get("week_end_time", "")
-
-        try:
-            start_day, start_time = start.split(",", 1)
-            end_day, end_time = end.split(",", 1)
-
-            start_day_number = day_numbers[start_day.strip()]
-            end_day_number = day_numbers[end_day.strip()]
-
-            start_clock = datetime.strptime(
-                start_time.strip(), "%H:%M:%S"
-            )
-
-            end_clock = datetime.strptime(
-                end_time.strip(), "%H:%M:%S"
-            )
-
-            start_minute = (
-                start_day_number * 1440
-                + start_clock.hour * 60
-                + start_clock.minute
-            )
-
-            end_minute = (
-                end_day_number * 1440
-                + end_clock.hour * 60
-                + end_clock.minute
-            )
-
-            valid_sessions += 1
-
-            if start_minute <= end_minute:
-                if start_minute <= current_minute <= end_minute:
-                    session_is_open = True
-                    break
-            else:
-                if (
-                    current_minute >= start_minute
-                    or current_minute <= end_minute
-                ):
-                    session_is_open = True
-                    break
-
-        except (ValueError, KeyError, AttributeError):
-            continue
-
-    if valid_sessions == 0:
-        raise ValueError(
-            "Trading blocked: No valid enabled sessions found."
-        )
-
-    if not session_is_open:
-        raise ValueError(
-            "Trading blocked: Outside Exness trading hours."
-        )
-
-    # Verify open positions
-    snapshot = snapshot_data.get("snapshot", snapshot_data)
-    positions = snapshot.get("positions")
-
-    if not isinstance(positions, list):
-        raise ValueError("Cannot verify open positions.")
-
-    if len(positions) >= 3:
-        raise ValueError("Maximum 3 open positions reached.")
-
-    requested_instrument = str(instrument or "").upper().strip()
-    if not requested_instrument:
-        raise ValueError("Cannot verify requested instrument for duplicate-position check.")
-    for position in positions:
-        if not isinstance(position, dict):
-            raise ValueError("Cannot verify an existing open position.")
-        open_instrument = str(position.get("instrument", "")).upper().strip()
-        if open_instrument == requested_instrument:
-            raise ValueError(
-                f"Trade blocked: An open {requested_instrument} position already exists."
-            )
-    # Verify equity and daily loss
-    account_state = snapshot.get("account_state", {})
-    current_equity = Decimal(str(account_state.get("equity", 0)))
-
-    starting_equity = Decimal(str(
-        st.session_state.get("exness_daily_starting_equity", 0)
-    ))
-
-    if starting_equity <= 0 or current_equity <= 0:
-        raise ValueError("Cannot verify account equity.")
-
-    daily_loss = starting_equity - current_equity
-
-    if daily_loss >= starting_equity * Decimal("0.05"):
-        raise ValueError("5% daily loss limit reached.")
-
-    # Validate actual instrument volume limits
-    minimum = Decimal(str(instrument_conditions.get("volume_min") or 0))
-    maximum = Decimal(str(instrument_conditions.get("volume_max") or 0))
-    step = Decimal(str(instrument_conditions.get("volume_step") or 0))
-    requested_volume = Decimal(str(volume))
-
-    if minimum <= 0 or maximum <= 0 or step <= 0:
-        raise ValueError("Instrument volume conditions unavailable.")
-
-    if requested_volume < minimum or requested_volume > maximum:
-        raise ValueError("Volume outside permitted instrument limits.")
-
-    if (requested_volume - minimum) % step != 0:
-        raise ValueError("Invalid instrument volume increment.")
-
-    # Validate stop-loss and entry price
-    stop = Decimal(str(stop_loss_price))
-    entry = Decimal(str(entry_price))
-
-    if stop <= 0 or entry <= 0:
-        raise ValueError("Invalid entry or stop-loss price.")
-
-    if side == "buy" and stop >= entry:
-        raise ValueError("BUY stop-loss must be below entry price.")
-
-    if side == "sell" and stop <= entry:
-        raise ValueError("SELL stop-loss must be above entry price.")
-
-    if side not in ["buy", "sell"]:
-        raise ValueError("Invalid trade direction.")
-    # Maximum 1% risk per trade
-    contract_size = Decimal(str(
-        instrument_conditions.get("contract_size") or 0
-    ))
-
-    quote_currency = instrument_conditions.get(
-        "quote_currency"
-    )
-
-    if quote_currency != "USD":
-        raise ValueError(
-            "Trading blocked: USD risk conversion is not yet supported for this pair."
-        )
-
-    if (
-        not contract_size.is_finite()
-        or contract_size <= 0
-        or not entry.is_finite()
-        or not stop.is_finite()
-        or not requested_volume.is_finite()
-    ):
-        raise ValueError("Invalid risk calculation values.")
-
-    potential_loss = (
-        abs(entry - stop)
-        * requested_volume
-        * contract_size
-    )
-
-    maximum_risk = current_equity * Decimal("0.01")
-
-    if potential_loss > maximum_risk:
-        raise ValueError(
-            f"Trade blocked: Potential loss ${potential_loss:.2f} "
-            f"exceeds the 1% risk limit of ${maximum_risk:.2f}."
-        )
-
-    # Validate price precision
-    digits = int(instrument_conditions.get("point_digits", 0))
-
-    if max(0, -stop.as_tuple().exponent) > digits:
-        raise ValueError("Stop-loss price precision is invalid.")
-
-    if max(0, -entry.as_tuple().exponent) > digits:
-        raise ValueError("Entry price precision is invalid.")
-
-    return True
-
-
 st.subheader("🤖 AI Trading Signals")
 
             st.info("Demo analysis only — no real trades are placed.")
