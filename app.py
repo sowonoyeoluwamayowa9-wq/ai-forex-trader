@@ -653,7 +653,7 @@ else:
         if "exness_auto_trading" not in st.session_state:
             st.session_state.exness_auto_trading = False
             
-if selected_page == "AI Trading":
+        if selected_page == "AI Trading":
             st.session_state.exness_auto_trading = st.toggle(
                 "Enable Exness Automatic Trading",
                 value=st.session_state.exness_auto_trading,
