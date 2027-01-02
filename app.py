@@ -651,6 +651,8 @@ else:
                     except Exception as e:
                         st.error(f"Could not update credentials: {e}")
         if "exness_auto_trading" not in st.session_state:
+st.session_state.exness_auto_trading = False
+            
 def exness_check_order_safety(
     account_data,
     snapshot_data,
@@ -880,7 +882,6 @@ def exness_check_order_safety(
         raise ValueError("Entry price precision is invalid.")
 
     return True    
-            st.session_state.exness_auto_trading = False
 
         if selected_page == "AI Trading":
             st.session_state.exness_auto_trading = st.toggle(
