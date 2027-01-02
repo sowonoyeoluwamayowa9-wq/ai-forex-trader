@@ -3082,7 +3082,7 @@ else:
                 "Order submission is not connected yet. "
                 "These details are for preparation only."
             )
-st.subheader("🤖 AI Trading Signals")
+            st.subheader("🤖 AI Trading Signals")
 
             st.info("Demo analysis only — no real trades are placed.")
 
