@@ -200,6 +200,95 @@ def get_historical_prices(symbol, interval="1h", outputsize=50):
         
 
 
+
+def get_historical_atr(symbol, interval="1h", outputsize=50, period=14):
+    """Calculate a fresh ATR from validated OHLC candles; read-only."""
+    try:
+        period = int(period)
+        if period < 2 or outputsize < period + 2:
+            return None, "Invalid ATR calculation settings."
+
+        api_key = st.secrets["TWELVE_DATA_API_KEY"]
+        response = requests.get(
+            "https://api.twelvedata.com/time_series",
+            params={
+                "symbol": symbol,
+                "interval": interval,
+                "outputsize": outputsize,
+                "timezone": "UTC"
+            },
+            headers={"Authorization": f"apikey {api_key}"},
+            timeout=20
+        )
+        response.raise_for_status()
+        data = response.json()
+        if not isinstance(data, dict) or not isinstance(data.get("values"), list):
+            message = data.get("message", "Invalid OHLC market data response.") if isinstance(data, dict) else "Invalid OHLC market data response."
+            return None, message
+
+        candles = data["values"]
+        if len(candles) < period + 2:
+            return None, "Not enough OHLC candles to calculate ATR."
+
+        latest_time = candles[0].get("datetime")
+        if not latest_time:
+            return None, "Latest OHLC candle timestamp is missing."
+
+        exchange_timezone = data.get("meta", {}).get("exchange_timezone", "UTC")
+        latest_datetime = datetime.strptime(
+            latest_time, "%Y-%m-%d %H:%M:%S"
+        ).replace(tzinfo=ZoneInfo(exchange_timezone))
+        age_seconds = (
+            datetime.now(ZoneInfo("Africa/Lagos"))
+            - latest_datetime.astimezone(ZoneInfo("Africa/Lagos"))
+        ).total_seconds()
+        if age_seconds < -300:
+            return None, "OHLC candle timestamp is in the future."
+        if age_seconds > 7200:
+            return None, "OHLC market data is older than 2 hours."
+
+        parsed = []
+        for candle in reversed(candles):
+            try:
+                high = Decimal(str(candle["high"]))
+                low = Decimal(str(candle["low"]))
+                close = Decimal(str(candle["close"]))
+            except (KeyError, ValueError, TypeError):
+                return None, "Invalid OHLC candle received."
+            if (
+                not high.is_finite() or not low.is_finite()
+                or not close.is_finite() or low <= 0
+                or high < low or close <= 0
+                or close < low or close > high
+            ):
+                return None, "OHLC candle contains invalid prices."
+            parsed.append((high, low, close))
+
+        true_ranges = []
+        previous_close = None
+        for high, low, close in parsed:
+            if previous_close is None:
+                true_range = high - low
+            else:
+                true_range = max(
+                    high - low,
+                    abs(high - previous_close),
+                    abs(low - previous_close)
+                )
+            true_ranges.append(true_range)
+            previous_close = close
+
+        recent_ranges = true_ranges[-period:]
+        if len(recent_ranges) != period:
+            return None, "Not enough true-range values for ATR."
+        atr = sum(recent_ranges, Decimal("0")) / Decimal(period)
+        if not atr.is_finite() or atr <= 0:
+            return None, "ATR calculation returned an invalid value."
+        return atr, None
+    except Exception as e:
+        return None, str(e)
+
+
 def get_lagos_now():
     return datetime.now(ZoneInfo("Africa/Lagos"))
 

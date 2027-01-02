@@ -1,7 +1,0 @@
-streamlit>=1.40.0
-pandas
-supabase
-requests
-streamlit-autorefresh
-cryptography 
-websocket-client
