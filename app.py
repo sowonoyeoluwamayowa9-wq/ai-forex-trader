@@ -2049,7 +2049,7 @@ else:
                 "Order submission is not connected yet. "
                 "These details are for preparation only."
             )
-            def exness_signed_headers(
+def exness_signed_headers(
     path,
     method="GET",
     body=b"",
