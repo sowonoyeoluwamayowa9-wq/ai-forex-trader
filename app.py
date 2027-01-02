@@ -3194,6 +3194,110 @@ def exness_get_latest_tick(host, account_id, instrument, timeout=15):
             connection.close()
 
 
+
+def exness_build_atr_order_plan(
+    entry_price,
+    atr,
+    side,
+    equity,
+    instrument_conditions,
+    atr_multiplier=Decimal("1.5"),
+    reward_multiple=Decimal("2")
+):
+    """Build conservative ATR stops/targets and size lots within 1% USD risk."""
+    entry = Decimal(str(entry_price))
+    atr_value = Decimal(str(atr))
+    account_equity = Decimal(str(equity))
+    multiplier = Decimal(str(atr_multiplier))
+    reward = Decimal(str(reward_multiple))
+    side = str(side).lower()
+
+    if side not in ("buy", "sell"):
+        raise ValueError("Invalid trade direction.")
+    values = (entry, atr_value, account_equity, multiplier, reward)
+    if any(not value.is_finite() for value in values):
+        raise ValueError("Non-finite value in ATR order calculation.")
+    if entry <= 0 or atr_value <= 0 or account_equity <= 0:
+        raise ValueError("Entry, ATR and equity must be positive.")
+    if multiplier <= 0 or reward != Decimal("2"):
+        raise ValueError("Invalid stop-loss or risk-reward settings.")
+
+    if instrument_conditions.get("quote_currency") != "USD":
+        raise ValueError("USD risk conversion is not supported for this pair.")
+
+    contract_size = Decimal(str(instrument_conditions.get("contract_size") or 0))
+    minimum = Decimal(str(instrument_conditions.get("volume_min") or 0))
+    maximum = Decimal(str(instrument_conditions.get("volume_max") or 0))
+    step = Decimal(str(instrument_conditions.get("volume_step") or 0))
+    digits = int(instrument_conditions.get("point_digits", -1))
+
+    if (
+        not contract_size.is_finite() or contract_size <= 0
+        or not minimum.is_finite() or not maximum.is_finite()
+        or not step.is_finite() or minimum <= 0
+        or maximum < minimum or step <= 0
+        or digits < 0 or digits > 10
+    ):
+        raise ValueError("Incomplete or invalid Exness instrument conditions.")
+
+    price_unit = Decimal("1").scaleb(-digits)
+    raw_distance = atr_value * multiplier
+    stop_distance = raw_distance.quantize(
+        price_unit, rounding="ROUND_CEILING"
+    )
+    if stop_distance <= 0:
+        raise ValueError("ATR stop distance is below instrument precision.")
+
+    if side == "buy":
+        stop = (entry - stop_distance).quantize(
+            price_unit, rounding="ROUND_FLOOR"
+        )
+        target = (entry + stop_distance * reward).quantize(
+            price_unit, rounding="ROUND_CEILING"
+        )
+    else:
+        stop = (entry + stop_distance).quantize(
+            price_unit, rounding="ROUND_CEILING"
+        )
+        target = (entry - stop_distance * reward).quantize(
+            price_unit, rounding="ROUND_FLOOR"
+        )
+
+    if stop <= 0 or target <= 0:
+        raise ValueError("Calculated stop-loss or take-profit is invalid.")
+
+    actual_stop_distance = abs(entry - stop)
+    max_risk = account_equity * Decimal("0.01")
+    raw_volume = max_risk / (actual_stop_distance * contract_size)
+
+    if raw_volume < minimum:
+        raise ValueError("Minimum permitted lot size would exceed the 1% risk limit.")
+
+    steps = ((raw_volume - minimum) / step).to_integral_value(
+        rounding="ROUND_FLOOR"
+    )
+    volume = minimum + steps * step
+    volume = min(volume, maximum)
+
+    if volume < minimum:
+        raise ValueError("Calculated volume is below the broker minimum.")
+
+    estimated_loss = actual_stop_distance * volume * contract_size
+    if estimated_loss > max_risk:
+        raise ValueError("Calculated volume exceeds the 1% risk limit.")
+
+    return {
+        "entry_price": format(entry, "f"),
+        "stop_loss_price": format(stop, "f"),
+        "take_profit_price": format(target, "f"),
+        "volume": format(volume, "f"),
+        "estimated_max_loss_usd": format(estimated_loss, "f"),
+        "risk_limit_usd": format(max_risk, "f"),
+        "risk_reward": "1:2",
+        "atr_multiplier": format(multiplier, "f")
+    }
+
+
 def exness_prepare_order(
     instrument,
     side,
