@@ -653,237 +653,7 @@ else:
         if "exness_auto_trading" not in st.session_state:
             st.session_state.exness_auto_trading = False
             
-def exness_check_order_safety(
-    account_data,
-    snapshot_data,
-    instrument_conditions,
-    volume,
-    stop_loss_price,
-    entry_price,
-    side,
-    safety_test_mode=False
-):
-    # Demo account only
-    if account_data.get("is_demo") is not True:
-        raise ValueError(
-            "Trading blocked: Demo account required."
-        )
-
-    # Automatic trading must be ON
-    if (
-        not st.session_state.get("exness_auto_trading", False)
-        and safety_test_mode is not True
-    ):
-        raise ValueError(
-            "Trading blocked: Automatic trading is OFF."
-    )
-
-    # Check account trading status
-    settings = account_data.get("settings", {})
-
-    if settings.get("trade_mode") != "enabled":
-        raise ValueError("Trading blocked: Account trading is disabled.")
-    if instrument_conditions.get("trade_mode") != "enabled":
-        raise ValueError(
-            "Trading blocked: Exness has disabled this instrument."
-        )
-
-# Check Exness weekly trading sessions (UTC)
-    trade_sessions = instrument_conditions.get("trade_sessions")
-
-    if not isinstance(trade_sessions, list) or not trade_sessions:
-        raise ValueError(
-            "Trading blocked: Trading schedule unavailable."
-        )
-
-    now_utc = datetime.now(timezone.utc)
-
-    day_numbers = {
-        "Mon": 0,
-        "Tue": 1,
-        "Wed": 2,
-        "Thu": 3,
-        "Fri": 4,
-        "Sat": 5,
-        "Sun": 6
-    }
-
-    current_minute = (
-        now_utc.weekday() * 1440
-        + now_utc.hour * 60
-        + now_utc.minute
-    )
-    session_is_open = False
-    valid_sessions = 0
-
-    for session in trade_sessions:
-        if not isinstance(session, dict):
-            continue
-
-        if session.get("trade_mode") != "enabled":
-            continue
-
-        start = session.get("week_start_time", "")
-        end = session.get("week_end_time", "")
-
-        try:
-            start_day, start_time = start.split(",", 1)
-            end_day, end_time = end.split(",", 1)
-
-            start_day_number = day_numbers[start_day.strip()]
-            end_day_number = day_numbers[end_day.strip()]
-
-            start_clock = datetime.strptime(
-                start_time.strip(), "%H:%M:%S"
-            )
-
-            end_clock = datetime.strptime(
-                end_time.strip(), "%H:%M:%S"
-            )
-
-            start_minute = (
-                start_day_number * 1440
-                + start_clock.hour * 60
-                + start_clock.minute
-            )
-
-            end_minute = (
-                end_day_number * 1440
-                + end_clock.hour * 60
-                + end_clock.minute
-            )
-
-            valid_sessions += 1
-
-            if start_minute <= end_minute:
-                if start_minute <= current_minute <= end_minute:
-                    session_is_open = True
-                    break
-            else:
-                if (
-                    current_minute >= start_minute
-                    or current_minute <= end_minute
-                ):
-                    session_is_open = True
-                    break
-
-        except (ValueError, KeyError, AttributeError):
-            continue
-
-    if valid_sessions == 0:
-        raise ValueError(
-            "Trading blocked: No valid enabled sessions found."
-        )
-
-    if not session_is_open:
-        raise ValueError(
-            "Trading blocked: Outside Exness trading hours."
-        )
-
-    # Verify open positions
-    snapshot = snapshot_data.get("snapshot", snapshot_data)
-    positions = snapshot.get("positions")
-
-    if not isinstance(positions, list):
-        raise ValueError("Cannot verify open positions.")
-
-    if len(positions) >= 3:
-        raise ValueError("Maximum 3 open positions reached.")
-    # Verify equity and daily loss
-    account_state = snapshot.get("account_state", {})
-    current_equity = Decimal(str(account_state.get("equity", 0)))
-
-    starting_equity = Decimal(str(
-        st.session_state.get("exness_daily_starting_equity", 0)
-    ))
-
-    if starting_equity <= 0 or current_equity <= 0:
-        raise ValueError("Cannot verify account equity.")
-
-    daily_loss = starting_equity - current_equity
-
-    if daily_loss >= starting_equity * Decimal("0.05"):
-        raise ValueError("5% daily loss limit reached.")
-
-    # Validate actual instrument volume limits
-    minimum = Decimal(str(instrument_conditions.get("volume_min") or 0))
-    maximum = Decimal(str(instrument_conditions.get("volume_max") or 0))
-    step = Decimal(str(instrument_conditions.get("volume_step") or 0))
-    requested_volume = Decimal(str(volume))
-
-    if minimum <= 0 or maximum <= 0 or step <= 0:
-        raise ValueError("Instrument volume conditions unavailable.")
-
-    if requested_volume < minimum or requested_volume > maximum:
-        raise ValueError("Volume outside permitted instrument limits.")
-
-    if (requested_volume - minimum) % step != 0:
-        raise ValueError("Invalid instrument volume increment.")
-
-    # Validate stop-loss and entry price
-    stop = Decimal(str(stop_loss_price))
-    entry = Decimal(str(entry_price))
-
-    if stop <= 0 or entry <= 0:
-        raise ValueError("Invalid entry or stop-loss price.")
-
-    if side == "buy" and stop >= entry:
-        raise ValueError("BUY stop-loss must be below entry price.")
-
-    if side == "sell" and stop <= entry:
-        raise ValueError("SELL stop-loss must be above entry price.")
-
-    if side not in ["buy", "sell"]:
-        raise ValueError("Invalid trade direction.")
-    # Maximum 1% risk per trade
-    contract_size = Decimal(str(
-        instrument_conditions.get("contract_size") or 0
-    ))
-
-    quote_currency = instrument_conditions.get(
-        "quote_currency"
-    )
-
-    if quote_currency != "USD":
-        raise ValueError(
-            "Trading blocked: USD risk conversion is not yet supported for this pair."
-        )
-
-    if (
-        not contract_size.is_finite()
-        or contract_size <= 0
-        or not entry.is_finite()
-        or not stop.is_finite()
-        or not requested_volume.is_finite()
-    ):
-        raise ValueError("Invalid risk calculation values.")
-
-    potential_loss = (
-        abs(entry - stop)
-        * requested_volume
-        * contract_size
-    )
-
-    maximum_risk = current_equity * Decimal("0.01")
-
-    if potential_loss > maximum_risk:
-        raise ValueError(
-            f"Trade blocked: Potential loss ${potential_loss:.2f} "
-            f"exceeds the 1% risk limit of ${maximum_risk:.2f}."
-        )
-
-    # Validate price precision
-    digits = int(instrument_conditions.get("point_digits", 0))
-
-    if max(0, -stop.as_tuple().exponent) > digits:
-        raise ValueError("Stop-loss price precision is invalid.")
-
-    if max(0, -entry.as_tuple().exponent) > digits:
-        raise ValueError("Entry price precision is invalid.")
-
-    return True    
-
-        if selected_page == "AI Trading":
+if selected_page == "AI Trading":
             st.session_state.exness_auto_trading = st.toggle(
                 "Enable Exness Automatic Trading",
                 value=st.session_state.exness_auto_trading,
@@ -3456,6 +3226,238 @@ def exness_post_request(host, path, payload, idempotency_key, account_id):
         response_data["operation_id"] = operation_id
 
     return response_data
+
+
+def exness_check_order_safety(
+    account_data,
+    snapshot_data,
+    instrument_conditions,
+    volume,
+    stop_loss_price,
+    entry_price,
+    side,
+    safety_test_mode=False
+):
+    # Demo account only
+    if account_data.get("is_demo") is not True:
+        raise ValueError(
+            "Trading blocked: Demo account required."
+        )
+
+    # Automatic trading must be ON
+    if (
+        not st.session_state.get("exness_auto_trading", False)
+        and safety_test_mode is not True
+    ):
+        raise ValueError(
+            "Trading blocked: Automatic trading is OFF."
+    )
+
+    # Check account trading status
+    settings = account_data.get("settings", {})
+
+    if settings.get("trade_mode") != "enabled":
+        raise ValueError("Trading blocked: Account trading is disabled.")
+    if instrument_conditions.get("trade_mode") != "enabled":
+        raise ValueError(
+            "Trading blocked: Exness has disabled this instrument."
+        )
+
+# Check Exness weekly trading sessions (UTC)
+    trade_sessions = instrument_conditions.get("trade_sessions")
+
+    if not isinstance(trade_sessions, list) or not trade_sessions:
+        raise ValueError(
+            "Trading blocked: Trading schedule unavailable."
+        )
+
+    now_utc = datetime.now(timezone.utc)
+
+    day_numbers = {
+        "Mon": 0,
+        "Tue": 1,
+        "Wed": 2,
+        "Thu": 3,
+        "Fri": 4,
+        "Sat": 5,
+        "Sun": 6
+    }
+
+    current_minute = (
+        now_utc.weekday() * 1440
+        + now_utc.hour * 60
+        + now_utc.minute
+    )
+    session_is_open = False
+    valid_sessions = 0
+
+    for session in trade_sessions:
+        if not isinstance(session, dict):
+            continue
+
+        if session.get("trade_mode") != "enabled":
+            continue
+
+        start = session.get("week_start_time", "")
+        end = session.get("week_end_time", "")
+
+        try:
+            start_day, start_time = start.split(",", 1)
+            end_day, end_time = end.split(",", 1)
+
+            start_day_number = day_numbers[start_day.strip()]
+            end_day_number = day_numbers[end_day.strip()]
+
+            start_clock = datetime.strptime(
+                start_time.strip(), "%H:%M:%S"
+            )
+
+            end_clock = datetime.strptime(
+                end_time.strip(), "%H:%M:%S"
+            )
+
+            start_minute = (
+                start_day_number * 1440
+                + start_clock.hour * 60
+                + start_clock.minute
+            )
+
+            end_minute = (
+                end_day_number * 1440
+                + end_clock.hour * 60
+                + end_clock.minute
+            )
+
+            valid_sessions += 1
+
+            if start_minute <= end_minute:
+                if start_minute <= current_minute <= end_minute:
+                    session_is_open = True
+                    break
+            else:
+                if (
+                    current_minute >= start_minute
+                    or current_minute <= end_minute
+                ):
+                    session_is_open = True
+                    break
+
+        except (ValueError, KeyError, AttributeError):
+            continue
+
+    if valid_sessions == 0:
+        raise ValueError(
+            "Trading blocked: No valid enabled sessions found."
+        )
+
+    if not session_is_open:
+        raise ValueError(
+            "Trading blocked: Outside Exness trading hours."
+        )
+
+    # Verify open positions
+    snapshot = snapshot_data.get("snapshot", snapshot_data)
+    positions = snapshot.get("positions")
+
+    if not isinstance(positions, list):
+        raise ValueError("Cannot verify open positions.")
+
+    if len(positions) >= 3:
+        raise ValueError("Maximum 3 open positions reached.")
+    # Verify equity and daily loss
+    account_state = snapshot.get("account_state", {})
+    current_equity = Decimal(str(account_state.get("equity", 0)))
+
+    starting_equity = Decimal(str(
+        st.session_state.get("exness_daily_starting_equity", 0)
+    ))
+
+    if starting_equity <= 0 or current_equity <= 0:
+        raise ValueError("Cannot verify account equity.")
+
+    daily_loss = starting_equity - current_equity
+
+    if daily_loss >= starting_equity * Decimal("0.05"):
+        raise ValueError("5% daily loss limit reached.")
+
+    # Validate actual instrument volume limits
+    minimum = Decimal(str(instrument_conditions.get("volume_min") or 0))
+    maximum = Decimal(str(instrument_conditions.get("volume_max") or 0))
+    step = Decimal(str(instrument_conditions.get("volume_step") or 0))
+    requested_volume = Decimal(str(volume))
+
+    if minimum <= 0 or maximum <= 0 or step <= 0:
+        raise ValueError("Instrument volume conditions unavailable.")
+
+    if requested_volume < minimum or requested_volume > maximum:
+        raise ValueError("Volume outside permitted instrument limits.")
+
+    if (requested_volume - minimum) % step != 0:
+        raise ValueError("Invalid instrument volume increment.")
+
+    # Validate stop-loss and entry price
+    stop = Decimal(str(stop_loss_price))
+    entry = Decimal(str(entry_price))
+
+    if stop <= 0 or entry <= 0:
+        raise ValueError("Invalid entry or stop-loss price.")
+
+    if side == "buy" and stop >= entry:
+        raise ValueError("BUY stop-loss must be below entry price.")
+
+    if side == "sell" and stop <= entry:
+        raise ValueError("SELL stop-loss must be above entry price.")
+
+    if side not in ["buy", "sell"]:
+        raise ValueError("Invalid trade direction.")
+    # Maximum 1% risk per trade
+    contract_size = Decimal(str(
+        instrument_conditions.get("contract_size") or 0
+    ))
+
+    quote_currency = instrument_conditions.get(
+        "quote_currency"
+    )
+
+    if quote_currency != "USD":
+        raise ValueError(
+            "Trading blocked: USD risk conversion is not yet supported for this pair."
+        )
+
+    if (
+        not contract_size.is_finite()
+        or contract_size <= 0
+        or not entry.is_finite()
+        or not stop.is_finite()
+        or not requested_volume.is_finite()
+    ):
+        raise ValueError("Invalid risk calculation values.")
+
+    potential_loss = (
+        abs(entry - stop)
+        * requested_volume
+        * contract_size
+    )
+
+    maximum_risk = current_equity * Decimal("0.01")
+
+    if potential_loss > maximum_risk:
+        raise ValueError(
+            f"Trade blocked: Potential loss ${potential_loss:.2f} "
+            f"exceeds the 1% risk limit of ${maximum_risk:.2f}."
+        )
+
+    # Validate price precision
+    digits = int(instrument_conditions.get("point_digits", 0))
+
+    if max(0, -stop.as_tuple().exponent) > digits:
+        raise ValueError("Stop-loss price precision is invalid.")
+
+    if max(0, -entry.as_tuple().exponent) > digits:
+        raise ValueError("Entry price precision is invalid.")
+
+    return True
+
 
 
     
