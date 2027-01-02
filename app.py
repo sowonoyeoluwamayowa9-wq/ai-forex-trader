@@ -10,6 +10,1308 @@ import urllib.request
 import json
 import requests
 import websocket
+def exness_signed_headers(
+    path,
+    method="GET",
+    body=b"",
+    idempotency_key="",
+    api_key=None,
+    private_text=None
+):
+    if not api_key or not private_text:
+        raise ValueError("User Exness credentials are required.")
+
+    private_text = private_text.strip()
+
+    raw_key = bytes.fromhex(private_text)
+
+    if len(raw_key) != 64:
+        raise ValueError("Invalid Exness private key length.")
+
+    signing_key = Ed25519PrivateKey.from_private_bytes(
+        raw_key[:32]
+    )
+
+    timestamp = int(time.time() * 1000)
+
+    if isinstance(body, str):
+        body = body.encode("utf-8")
+
+    body_hash = base64.urlsafe_b64encode(
+        hashlib.sha256(body).digest()
+    ).decode().rstrip("=")
+
+    payload = json.dumps({
+        "api_key": api_key,
+        "idempotency_key": idempotency_key,
+        "timestamp": timestamp,
+        "sign_version": 1,
+        "method": method.upper(),
+        "path": path,
+        "body_hash": body_hash
+    }, separators=(",", ":")).encode("utf-8")
+
+    return {
+        "EXN-API-KEY": api_key,
+        "EXN-IDEMPOTENCY-KEY": idempotency_key,
+        "EXN-TIMESTAMP": str(timestamp),
+        "EXN-SIGN-VERSION": "1",
+        "EXN-DATA": base64.urlsafe_b64encode(
+            payload
+        ).decode().rstrip("="),
+        "EXN-SIGN": base64.urlsafe_b64encode(
+            signing_key.sign(payload)
+        ).decode().rstrip("=")
+    }
+
+
+def exness_get_request(host, path, account_id):
+    credentials = get_exness_credentials(account_id)
+
+    if not credentials:
+        raise ValueError("No Exness credentials found for this account.")
+
+    headers = exness_signed_headers(
+        path,
+        method="GET",
+        body=b"",
+        idempotency_key="",
+        api_key=credentials["api_key"],
+        private_text=credentials["private_key"]
+    )
+
+    headers["Accept"] = "application/json"
+    headers["User-Agent"] = "AI-Forex-Trader/1.0"
+
+    response = requests.get(
+        host + path,
+        headers=headers,
+        timeout=15,
+        allow_redirects=False
+    )
+
+    if response.status_code != 200:
+        raise ValueError(
+            f"Exness returned HTTP {response.status_code}: {response.text}"
+        )
+
+    return response.json()
+    
+def exness_get_operation_status(host, account_id, operation_id):
+    account_id = str(account_id).strip().lstrip("#")
+    operation_id = str(operation_id).strip()
+
+    if not account_id.isdigit():
+        raise ValueError("Invalid Exness account ID.")
+
+    if not operation_id.isdigit():
+        raise ValueError("Invalid Exness operation ID.")
+
+    if len(operation_id) > 20:
+        raise ValueError("Exness operation ID is too long.")
+
+    path = (
+        f"/v1/trading/accounts/{account_id}"
+        f"/operations/{operation_id}"
+    )
+
+    return exness_get_request(
+        host,
+        path,
+        account_id
+    )
+
+
+def exness_get_latest_tick(host, account_id, instrument, timeout=15):
+    """Read one fresh bid/ask tick from Exness without placing a trade."""
+    account_id = str(account_id).strip().lstrip("#")
+    instrument = str(instrument).upper().strip()
+
+    if not account_id.isdigit():
+        raise ValueError("Invalid Exness account ID.")
+    if not re.fullmatch(r"[A-Z0-9._-]{1,11}", instrument):
+        raise ValueError("Invalid Exness instrument.")
+
+    credentials = get_exness_credentials(account_id)
+    if not credentials:
+        raise ValueError("No Exness credentials found.")
+
+    path = f"/v1/server-events/accounts/{account_id}/ws/ticks"
+    headers = exness_signed_headers(
+        path,
+        method="GET",
+        body=b"",
+        idempotency_key="",
+        api_key=credentials["api_key"],
+        private_text=credentials["private_key"]
+    )
+    headers["User-Agent"] = "AI-Forex-Trader/1.0"
+
+    if host.startswith("https://"):
+        ws_host = "wss://" + host[len("https://"):]
+    elif host.startswith("http://"):
+        ws_host = "ws://" + host[len("http://"):]
+    elif host.startswith(("wss://", "ws://")):
+        ws_host = host
+    else:
+        raise ValueError("Invalid Exness access point.")
+
+    connection = None
+    try:
+        connection = websocket.create_connection(
+            ws_host.rstrip("/") + path,
+            header=[f"{key}: {value}" for key, value in headers.items()],
+            timeout=timeout,
+            subprotocols=["exness-ws-protocol"]
+        )
+        connection.send(json.dumps({
+            "id": exness_create_idempotency_key(),
+            "subscribe": {
+                "event": "ticks",
+                "instruments": [instrument],
+                "send-last-ticks-on-subscribe": True
+            }
+        }))
+
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                connection.settimeout(
+                    min(2, max(0.2, deadline - time.monotonic()))
+                )
+                message = json.loads(connection.recv())
+            except websocket.WebSocketTimeoutException:
+                continue
+
+            if not isinstance(message, dict):
+                continue
+            if str(message.get("instrument", "")).upper() != instrument:
+                continue
+            if message.get("bid") is None or message.get("ask") is None:
+                continue
+
+            tick_timestamp = message.get("timestamp")
+            if not isinstance(tick_timestamp, str) or not tick_timestamp.strip():
+                continue
+            try:
+                parsed_tick_time = datetime.fromisoformat(
+                    tick_timestamp.strip().replace("Z", "+00:00")
+                )
+                if parsed_tick_time.tzinfo is None:
+                    continue
+                tick_age = (
+                    datetime.now(timezone.utc)
+                    - parsed_tick_time.astimezone(timezone.utc)
+                ).total_seconds()
+            except (TypeError, ValueError):
+                continue
+            if tick_age < -5 or tick_age > 15:
+                continue
+
+            bid = Decimal(str(message["bid"]))
+            ask = Decimal(str(message["ask"]))
+            if not bid.is_finite() or not ask.is_finite() or bid <= 0 or ask < bid:
+                raise ValueError("Exness returned an invalid market tick.")
+
+            return {
+                "instrument": instrument,
+                "bid": format(bid, "f"),
+                "ask": format(ask, "f"),
+                "timestamp": tick_timestamp
+            }
+
+        raise ValueError(
+            f"No current Exness price tick received for {instrument}."
+        )
+    finally:
+        if connection:
+            connection.close()
+
+
+st.subheader("🤖 AI Trading Signals")
+
+            st.info("Demo analysis only — no real trades are placed.")
+
+            if st.button(
+                "Run Exness AI Dry-Run Check (No Trade)",
+                key="run_exness_ai_dry_run"
+            ):
+                st.session_state.exness_dry_run_results = []
+                try:
+                    dry_account = st.session_state.get("exness_account_data")
+                    dry_snapshot = st.session_state.get("exness_snapshot_data")
+                    dry_host = st.session_state.get("exness_access_point")
+                    dry_account_id = st.session_state.get("exness_account_id")
+                    dry_conditions = st.session_state.get(
+                        "exness_instrument_conditions", {}
+                    )
+
+                    if not all([
+                        dry_account,
+                        dry_snapshot,
+                        dry_host,
+                        dry_account_id
+                    ]):
+                        raise ValueError(
+                            "Connect your Exness demo account using "
+                            "Test Exness Read-Only Connection first."
+                        )
+
+                    if dry_account.get("is_demo") is not True:
+                        raise ValueError(
+                            "Safety stop: only a confirmed Exness demo account is allowed."
+                        )
+
+                    for dry_pair, dry_symbol in [
+                        ("EURUSD", "EUR/USD"),
+                        ("GBPUSD", "GBP/USD")
+                    ]:
+                        try:
+                            dry_prices, dry_price_error = get_historical_prices(
+                                dry_symbol
+                            )
+                            if dry_price_error or not dry_prices:
+                                raise ValueError(
+                                    dry_price_error or "Market prices unavailable."
+                                )
+
+                            dry_signal, dry_reason, dry_confidence, dry_trend = (
+                                analyse_market(dry_prices)
+                            )
+
+                            dry_score = 0
+                            if (
+                                dry_signal == "BUY"
+                                and dry_trend == "UPTREND"
+                            ) or (
+                                dry_signal == "SELL"
+                                and dry_trend == "DOWNTREND"
+                            ):
+                                dry_score += 40
+                            if dry_confidence >= 70:
+                                dry_score += 30
+                            elif dry_confidence >= 50:
+                                dry_score += 20
+                            if dry_trend in ["UPTREND", "DOWNTREND"]:
+                                dry_score += 30
+
+                            if dry_score < 80:
+                                st.session_state.exness_dry_run_results.append({
+                                    "instrument": dry_pair,
+                                    "status": "BLOCKED",
+                                    "reason": (
+                                        f"AI score {dry_score}/100 is below 80."
+                                    )
+                                })
+                                continue
+
+                            dry_pair_conditions = dry_conditions.get(dry_pair)
+                            if not dry_pair_conditions:
+                                raise ValueError(
+                                    "Exness instrument conditions are unavailable."
+                                )
+
+                            dry_tick = exness_get_latest_tick(
+                                dry_host,
+                                dry_account_id,
+                                dry_pair
+                            )
+                            dry_atr, dry_atr_error = get_historical_atr(
+                                dry_symbol
+                            )
+                            if dry_atr_error or dry_atr is None:
+                                raise ValueError(
+                                    dry_atr_error or "ATR data unavailable."
+                                )
+
+                            dry_plan = exness_build_dry_run_execution_plan(
+                                instrument=dry_pair,
+                                signal=dry_signal,
+                                trend=dry_trend,
+                                confidence=dry_confidence,
+                                tick=dry_tick,
+                                atr=dry_atr,
+                                account_data=dry_account,
+                                snapshot_data=dry_snapshot,
+                                instrument_conditions=dry_pair_conditions
+                            )
+                            st.session_state.exness_dry_run_results.append({
+                                "instrument": dry_pair,
+                                "status": "READY FOR REVIEW",
+                                "plan": dry_plan
+                            })
+
+                        except Exception as pair_error:
+                            st.session_state.exness_dry_run_results.append({
+                                "instrument": dry_pair,
+                                "status": "BLOCKED",
+                                "reason": str(pair_error)
+                            })
+
+                except Exception as dry_error:
+                    st.error(f"Exness dry-run could not start: {dry_error}")
+
+            for dry_result in st.session_state.get(
+                "exness_dry_run_results", []
+            ):
+                st.write(f"**{dry_result['instrument']} — {dry_result['status']}**")
+                if dry_result["status"] == "READY FOR REVIEW":
+                    st.json(dry_result["plan"])
+                    st.success(
+                        "Safety checks passed. This is a preview only; "
+                        "no Exness order was submitted."
+                    )
+                else:
+                    st.warning(dry_result.get("reason", "Trade blocked."))
+
+            st.caption(
+                "This check only analyses and prepares a proposed order. "
+                "It never submits an order."
+            )
+        
+       
+            st.subheader("Risk Management Calculator")
+
+            account_balance = float(demo_balance)
+
+            st.metric(
+                "Demo Account Balance",
+                f"${account_balance:,.2f}"
+            )
+
+            risk_percent = st.slider(
+                "Risk per Trade (%)",
+                min_value=0.5,
+                max_value=5.0,
+                value=1.0,
+                step=0.5
+            )
+
+            reward_ratio = st.selectbox(
+                "Risk to Reward Ratio",
+                ["1:1", "1:2", "1:3"]
+            )
+
+            risk_amount = account_balance * risk_percent / 100
+            if risk_percent > 2:
+                st.warning("High risk! You are risking more than 2% of your account.")
+            else:
+                st.success("Your selected risk is within the 2% limit.")
+            reward_multiple = int(reward_ratio.split(":")[1])
+
+            profit_target = risk_amount * reward_multiple
+
+            st.metric("Maximum Demo Risk", f"${risk_amount:.2f}")
+
+            st.metric("Potential Profit Target", f"${profit_target:.2f}")
+        
+        
+            st.subheader("Stop-Loss and Take-Profit Calculator")
+
+            trade_direction = st.selectbox(
+                "Trade Direction",
+                ["BUY", "SELL"]
+            )
+
+            entry_price = st.number_input(
+                "Entry Price",
+                min_value=0.00001,
+                value=1.10000,
+                format="%.5f"
+            )
+
+            stop_loss = st.number_input(
+                "Stop-Loss Price",
+                min_value=0.00001,
+                value=1.09500,
+                format="%.5f"
+            )
+
+            target_ratio = st.selectbox(
+                "Target Risk-to-Reward",
+                ["1:1", "1:2", "1:3"]
+            )
+
+            reward_multiple = int(target_ratio.split(":")[1])
+
+            if trade_direction == "BUY" and stop_loss < entry_price:
+                risk_distance = entry_price - stop_loss
+                take_profit = entry_price + (risk_distance * reward_multiple)
+
+                st.metric("Stop-Loss", f"{stop_loss:.5f}")
+                st.metric("Take-Profit", f"{take_profit:.5f}")
+
+            elif trade_direction == "SELL" and stop_loss > entry_price:
+                risk_distance = stop_loss - entry_price
+                take_profit = entry_price - (risk_distance * reward_multiple)
+
+                st.metric("Stop-Loss", f"{stop_loss:.5f}")
+                st.metric("Take-Profit", f"{take_profit:.5f}")
+
+            else:
+                st.warning("Your stop-loss price is on the wrong side of your entry price.")
+            
+            st.subheader("Position Size Calculator")
+
+            st.info("This calculator assumes your account balance is in USD and uses EUR/USD or GBP/USD.")
+
+            position_pair = st.selectbox(
+                "Currency Pair for Position Size",
+                ["EUR/USD", "GBP/USD"]
+            )
+
+            position_entry = st.number_input(
+                "Position Entry Price",
+                min_value=0.00001,
+                value=1.10000,
+                format="%.5f"
+            )
+
+            position_stop = st.number_input(
+                "Position Stop-Loss Price",
+                min_value=0.00001,
+                value=1.09500,
+                format="%.5f"
+            )
+
+            position_max_risk = demo_balance * 0.01
+
+            position_risk_input = st.number_input(
+                "Amount to Risk ($)",
+                min_value=0.01,
+                value=10.0
+            )
+
+            position_risk = min(
+                position_risk_input,
+                position_max_risk
+            )
+
+            if position_risk_input > position_max_risk:
+                st.warning(
+                    f"Risk reduced to your 1% maximum: "
+                    f"${position_max_risk:.2f}"
+                )
+
+            st.info(
+                f"Maximum permitted risk: ${position_max_risk:.2f}"
+            )
+
+            stop_distance = abs(position_entry - position_stop)
+
+            if stop_distance > 0:
+                position_units = position_risk / stop_distance
+                lot_size = position_units / 100000
+
+                st.metric("Position Size (Units)", f"{position_units:,.0f}")
+                st.metric("Estimated Lot Size", f"{lot_size:.4f}")
+
+            else:
+                 st.warning("Entry price and stop-loss must be different.")
+        
+            st.subheader("Automatic Demo Analysis")
+            
+        
+            if st.button("Analyse All Markets"):
+
+                pairs = ["EUR/USD", "GBP/USD", "USD/JPY"]
+                auto_demo_trading = False
+                auto_trade_score_limit = 80
+                auto_trade_units = 1000
+                for pair in pairs:
+
+                    prices, error = get_historical_prices(pair)
+
+                    st.write(f"### {pair}")
+
+                    if error:
+                        st.error(f"Could not analyse {pair}: {error}")
+
+                    else:
+                        signal, reason, confidence, trend = analyse_market(prices)
+                        analysis_col1, analysis_col2 = st.columns(2)
+
+                        with analysis_col1:
+                            st.metric("Trade Confidence", f"{confidence}%")
+
+                        with analysis_col2:
+                            st.metric("Market Trend", trend)
+                        trade_score = 0
+
+                        if signal == "BUY" and trend == "UPTREND":
+                            trade_score += 40
+
+                        elif signal == "SELL" and trend == "DOWNTREND":
+                            trade_score += 40
+
+                        if confidence >= 70:
+                            trade_score += 30
+
+                        elif confidence >= 50:
+                            trade_score += 20
+
+                        if trend in ["UPTREND", "DOWNTREND"]:
+                            trade_score += 30
+
+                        st.metric("AI Trade Score", f"{trade_score}/100")
+                   
+                        # Check daily loss limit
+                        loss_check = supabase.table("demo_trades") \
+                            .select("profit_loss, closed_at") \
+                            .eq("user_id", user.id) \
+                            .eq("status", "CLOSED") \
+                            .execute()
+
+                        check_date = get_lagos_date()
+
+                        daily_closed = []
+
+                        for trade in (loss_check.data or []):
+                            closed_at = trade.get("closed_at")
+
+                            if not closed_at:
+                                continue
+
+                            closed_dt = datetime.fromisoformat(
+                                closed_at.replace("Z", "+00:00")
+                            )
+
+                            if closed_dt.tzinfo is None:
+                                closed_dt = closed_dt.replace(
+                                    tzinfo=ZoneInfo("Africa/Lagos")
+                                )
+
+                            closed_dt = closed_dt.astimezone(
+                                ZoneInfo("Africa/Lagos")
+                            )
+
+                            if closed_dt.date() == check_date:
+                                daily_closed.append(trade)
+
+                        closed_loss_total = sum(
+                            float(trade.get("profit_loss") or 0)
+                            for trade in daily_closed
+                        )
+
+                        open_trade_profit_loss = 0.0
+                        open_loss_data_available = True
+
+                        current_open_trades = supabase.table("demo_trades") \
+                            .select("currency_pair, direction, entry_price, trade_units, created_at") \
+                            .eq("user_id", user.id) \
+                            .eq("status", "OPEN") \
+                            .execute()
+
+                        for open_trade in (current_open_trades.data or []):
+                        
+
+                            live_prices, live_error = get_historical_prices(
+                                open_trade["currency_pair"]
+                            )
+
+                            if live_error or not live_prices:
+                                open_loss_data_available = False
+                                continue
+
+                            current_price = float(live_prices[-1])
+                            entry = float(open_trade["entry_price"])
+                            units = float(open_trade["trade_units"])
+
+                            open_trade_profit_loss += calculate_profit_loss_usd(
+                                open_trade["currency_pair"],
+                                open_trade["direction"],
+                                entry,
+                                current_price,
+                                units
+                            )
+
+                        daily_loss_total = (
+                            closed_loss_total + open_trade_profit_loss
+                        )
+
+                    
+                        # Calculate the 5% daily loss limit
+                        daily_risk_snapshot = supabase.table(
+                            "demo_daily_snapshots"
+                        ).select("starting_equity").eq(
+                            "user_id", user.id
+                        ).eq(
+                            "snapshot_date", check_date.isoformat()
+                        ).limit(1).execute()
+
+                        daily_starting_equity = 0.0
+
+                        if daily_risk_snapshot.data:
+                            daily_starting_equity = float(
+                                daily_risk_snapshot.data[0]["starting_equity"] or 0
+                            )
+
+                        daily_loss_limit = daily_starting_equity * 0.05
+
+                        # Check whether trading is already locked today
+                        daily_lock_check = supabase.table(
+                            "daily_trading_locks"
+                        ).select("user_id").eq(
+                            "user_id", user.id
+                        ).eq(
+                            "lock_date", check_date.isoformat()
+                        ).execute()
+
+                        daily_trading_locked = bool(
+                            daily_lock_check.data
+                        )
+
+                        if (
+                            open_loss_data_available
+                            and daily_starting_equity > 0
+                            and daily_loss_total <= -daily_loss_limit
+                            and not daily_trading_locked
+                        ):
+                            supabase.table("daily_trading_locks").insert({
+                                "user_id": user.id,
+                                "lock_date": check_date.isoformat()
+                            }).execute()
+
+                            daily_trading_locked = True
+
+                        if daily_trading_locked:
+                            st.error(
+                                "DAILY TRADING SHUTDOWN ACTIVE: "
+                                "Your 5% daily loss limit has been reached. "
+                                "New demo trades are locked until tomorrow."
+                            )
+
+
+                        # Keep trying to close trades while locked
+                        if daily_trading_locked:
+                            emergency_trades = supabase.table(
+                                "demo_trades"
+                            ).select("*").eq(
+                                "user_id", user.id
+                            ).eq(
+                                "status", "OPEN"
+                            ).execute()
+
+                            for emergency_trade in (emergency_trades.data or []):
+                                try:
+                                    emergency_prices, emergency_error = get_historical_prices(
+                                        emergency_trade["currency_pair"]
+                                    )
+
+                                    if emergency_error or not emergency_prices:
+                                        st.warning(
+                                            f"Could not close {emergency_trade['currency_pair']}. "
+                                            "Market price unavailable."
+                                        )
+                                        continue
+
+                                    emergency_price = float(emergency_prices[-1])
+                                    emergency_entry = float(emergency_trade["entry_price"])
+                                    emergency_units = float(emergency_trade["trade_units"])
+
+                                    emergency_pl = calculate_profit_loss_usd(
+                                        emergency_trade["currency_pair"],
+                                        emergency_trade["direction"],
+                                        emergency_entry,
+                                        emergency_price,
+                                        emergency_units
+                                    )
+
+                                    supabase.table("demo_trades").update({
+                                        "exit_price": emergency_price,
+                                        "profit_loss": emergency_pl,
+                                        "status": "CLOSED",
+                                        "closed_at": get_lagos_now().isoformat()
+                                    }).eq(
+                                        "id", emergency_trade["id"]
+                                    ).eq(
+                                        "user_id", user.id
+                                    ).eq(
+                                        "status", "OPEN"
+                                    ).execute()
+                                except Exception as e:
+                                    st.error(
+                                        f"Emergency closing error: {e}"
+                                    )
+
+                        if not open_loss_data_available:
+                            st.warning(
+                                "Cannot verify losses on open trades. "
+                                "Automatic demo entries are paused until market data is available."
+                            )
+                        elif daily_starting_equity <= 0:
+                            st.error(
+                                "Daily starting demo equity is unavailable. "
+                                "Automatic demo entries are paused."
+                            )
+                        elif daily_loss_total <= -daily_loss_limit:
+                            st.error(
+                                f"Daily loss limit reached (5% = ${daily_loss_limit:,.2f}). "
+                                "Automatic demo entries are paused."
+                            )
+                        # Calculate current demo balance for risk sizing
+                        risk_closed_trades = supabase.table(
+                            "demo_trades"
+                        ).select("profit_loss").eq(
+                            "user_id", user.id
+                        ).eq(
+                            "status", "CLOSED"
+                        ).execute()
+
+                        risk_total_profit = sum(
+                            float(item.get("profit_loss") or 0)
+                            for item in (risk_closed_trades.data or [])
+                        )
+
+                        risk_demo_balance = 1000.0 + risk_total_profit
+
+                        # Maximum risk: 1% of demo balance
+                        if risk_demo_balance <= 0:
+                            risk_amount = 0.0
+                            st.error(
+                                "Demo balance is zero or negative. "
+                                "Automatic demo entries are disabled."
+                            )
+                        else:
+                            risk_amount = risk_demo_balance * 0.01       
+                        # Automatic Demo Trade Execution
+                    
+                        if (
+                            False
+                            and open_loss_data_available
+                            and not daily_trading_locked
+                            and daily_starting_equity > 0
+                            and daily_loss_total > -daily_loss_limit
+                            and risk_amount > 0
+                            and trade_score >= 80
+                            and signal in ["BUY", "SELL"]
+                            and trend in ["UPTREND", "DOWNTREND"]
+                        ):
+                            try:
+                                latest_price = float(prices[-1])
+
+                                existing_trade = supabase.table("demo_trades") \
+                                    .select("id") \
+                                    .eq("user_id", user.id) \
+                                    .eq("currency_pair", pair) \
+                                    .eq("status", "OPEN") \
+                                    .execute()
+
+                                open_positions_result = supabase.table(
+                                    "demo_trades"
+                                ).select("id").eq(
+                                    "user_id", user.id
+                                ).eq(
+                                    "status", "OPEN"
+                                ).execute()
+
+                                total_open_positions = len(
+                                    open_positions_result.data or []
+                                )
+
+                                if total_open_positions >= 3:
+                                    st.warning(
+                                        "Maximum of 3 open demo positions reached. "
+                                        "No additional demo trade will be opened."
+                                    )
+
+                                elif existing_trade.data:
+                                    st.info(
+                                        f"An open demo trade already exists for {pair}."
+                                    )
+
+
+                                else:
+                                    stop_loss_price = (
+                                        latest_price * 0.995
+                                        if signal == "BUY"
+                                        else latest_price * 1.005
+                                    )
+
+                                    take_profit_price = (
+                                        latest_price * 1.010
+                                        if signal == "BUY"
+                                        else latest_price * 0.990
+                                    )
+
+                                    stop_distance = abs(
+                                        latest_price - stop_loss_price
+                                    )
+
+                                    if pair.endswith("/JPY"):
+                                        risk_per_unit = (
+                                            stop_distance / stop_loss_price
+                                        )
+                                    else:
+                                        risk_per_unit = stop_distance
+
+                                    if risk_per_unit <= 0 or risk_amount <= 0:
+                                        raise ValueError(
+                                            "Invalid risk or stop-loss calculation."
+                                        )
+
+                                    calculated_units = int(
+                                        risk_amount / risk_per_unit
+                                    )
+
+                                    if calculated_units < 1:
+                                        raise ValueError(
+                                            "Calculated trade size is too small."
+                                        )
+                                    supabase.table("demo_trades").insert({
+                                        "user_id": user.id,
+                                        "currency_pair": pair,
+                                        "direction": signal,
+                                        "entry_price": latest_price,
+                                        "trade_units": calculated_units,
+                                        "stop_loss": stop_loss_price,
+                                        "take_profit": take_profit_price,
+                                        "status": "OPEN"
+                                    }).execute()
+
+                                    st.success(
+                                        f"Automatic demo {signal} trade opened for {pair} "
+                                        f"at {latest_price}!"
+                                    )
+
+                            except Exception as e:
+                                st.error(
+                                    f"Automatic demo trade error for {pair}: {e}"
+                                )
+                        if trade_score >= 80 and signal == "BUY":
+                            st.success("🚨 AI ALERT: Strong BUY opportunity detected!")
+
+                        elif trade_score >= 80 and signal == "SELL":
+                              st.error("🚨 AI ALERT: Strong SELL opportunity detected!")
+
+                        elif trade_score < 60:
+                            st.warning("⚠️ AI ALERT: Weak trading setup. Be patient.")
+
+                        else:
+                            st.info("ℹ️ AI ALERT: Moderate trading setup.")
+                        if trade_score >= 80:
+                            st.success("Strong Trading Setup")
+
+                        elif trade_score >= 60:
+                            st.info("Moderate Trading Setup")
+
+                        else:
+                            st.warning("Weak Trading Setup")
+                        if signal == "BUY" and trend == "UPTREND" and confidence >= 70:
+                            st.success("AI Recommendation: Strong BUY setup for demo testing.")
+
+                        elif signal == "SELL" and trend == "DOWNTREND" and confidence >= 70:
+                            st.error("AI Recommendation: Strong SELL setup for demo testing.")
+
+                        elif signal == "HOLD":
+                            st.warning("AI Recommendation: Wait. No clear trading opportunity.")
+
+                        else:
+                            st.info("AI Recommendation: Weak setup. Wait for better market conditions.")
+                        st.info(f"Analysis: {reason}")
+
+                        if signal == "BUY":
+                            st.success(f"{pair}: BUY")
+
+                        elif signal == "SELL":
+                            st.error(f"{pair}: SELL")
+
+                        else:
+                            st.warning(f"{pair}: HOLD")
+
+                        try:
+                            supabase.table("trading_history").insert({
+                                "user_id": user.id,
+                                "currency_pair": pair,
+                                "signal": signal
+                            }).execute()
+
+                            st.success("Signal saved to trading history!")
+
+                        except Exception as e:
+                            st.error(f"Could not save signal: {e}")
+                        
+        if selected_page == "History": 
+            st.subheader("Your Trading History")
+
+            try:
+                history = supabase.table("trading_history") \
+                    .select("currency_pair, signal, created_at") \
+                    .eq("user_id", user.id) \
+                    .order("created_at", desc=True) \
+                    .execute()
+
+                if history.data:
+                    history_col1, history_col2 = st.columns(2)
+
+                    with history_col1:
+                        st.metric("Total AI Signals", len(history.data))
+
+                    with history_col2:
+                        buy_signals = sum(
+                            1 for item in history.data
+                            if item.get("signal") == "BUY"
+                        )
+                        st.metric("BUY Signals", buy_signals)
+
+                    st.dataframe(
+                       history.data,
+                       use_container_width=True,
+                       hide_index=True
+                    )
+                else:
+                    st.info("No trading history yet.")
+
+            except Exception as e:
+                st.error(f"Could not load trading history: {e}")
+            
+            st.subheader("Demo Trade History")
+
+            try:
+                demo_history = supabase.table("demo_trades") \
+                    .select("*") \
+                    .eq("user_id", user.id) \
+                    .order("created_at", desc=True) \
+                    .execute()
+                all_trades = demo_history.data or []
+
+                closed_trades = [
+                    trade for trade in all_trades
+                    if trade.get("status") == "CLOSED"
+                ]
+
+                winning_trades = [
+                    trade for trade in closed_trades
+                    if float(trade.get("profit_loss") or 0) > 0
+                ]
+
+                total_profit_loss = sum(
+                    float(trade.get("profit_loss") or 0)
+                    for trade in closed_trades
+                )
+
+                win_rate = (
+                    len(winning_trades) / len(closed_trades) * 100
+                    if closed_trades else 0
+                )
+
+                st.subheader("AI Trading Journal")
+                journal_col1, journal_col2, journal_col3, journal_col4 = st.columns(4)
+
+                with journal_col1:
+                    st.metric("Total Closed Trades", len(closed_trades))
+
+                with journal_col2:
+                    st.metric("Winning Trades", len(winning_trades))
+
+                with journal_col3:
+                    st.metric("Win Rate", f"{win_rate:.1f}%")
+
+                with journal_col4:
+                    st.metric("Total Profit/Loss", f"${total_profit_loss:.2f}")
+                st.subheader("AI Strategy Learning")
+                st.subheader("BUY/SELL Performance Analysis")
+
+                if closed_trades:
+                    pair_results = {}
+
+                    for trade in closed_trades:
+                        pair = trade.get("currency_pair")
+                        profit = float(trade.get("profit_loss") or 0)
+
+                        if pair not in pair_results:
+                            pair_results[pair] = 0
+
+                        pair_results[pair] += profit
+
+                    best_pair = max(pair_results, key=pair_results.get)
+
+                    st.markdown(
+                        f"""
+                        <div style="
+                           background-color: #E8F7EE;
+                           color: #14532D;
+                           padding: 15px;
+                           border: 1px solid #9AD5AE;
+                           border-radius: 10px;
+                           font-weight: bold;
+                           font-size: 17px;
+                       ">
+                           Best Performing Forex Pair: {best_pair}
+                       </div>
+                       """,
+                        unsafe_allow_html=True
+                    )
+
+                    st.write("Performance by Currency Pair:")
+
+                    for pair, profit in pair_results.items():
+                      st.write(f"{pair}: ${profit:.2f}")
+
+                else:
+                    st.info("Close some demo trades before strategy learning can begin.")
+
+                buy_trades = [
+                    trade for trade in closed_trades
+                    if trade.get("direction") == "BUY"
+                ]
+
+                sell_trades = [
+                    trade for trade in closed_trades
+                    if trade.get("direction") == "SELL"
+                ]
+
+                winning_buys = [
+                    trade for trade in buy_trades
+                    if float(trade.get("profit_loss") or 0) > 0
+                ]
+
+                winning_sells = [
+                    trade for trade in sell_trades
+                    if float(trade.get("profit_loss") or 0) > 0
+                ]
+
+                buy_win_rate = (
+                    len(winning_buys) / len(buy_trades) * 100
+                    if buy_trades else 0
+                )
+
+                sell_win_rate = (
+                    len(winning_sells) / len(sell_trades) * 100
+                    if sell_trades else 0
+                )
+                performance_col1, performance_col2, performance_col3, performance_col4 = st.columns(4)
+
+                with performance_col1:
+                    st.metric("Total BUY Trades", len(buy_trades))
+
+                with performance_col2:
+                    st.metric("Total SELL Trades", len(sell_trades))
+
+                with performance_col3:
+                    st.metric("BUY Win Rate", f"{buy_win_rate:.1f}%")
+
+                with performance_col4:
+                    st.metric("SELL Win Rate", f"{sell_win_rate:.1f}%")
+            
+                if demo_history.data:
+                    display_trades = [
+                        {
+                            key: value
+                            for key, value in trade.items()
+                            if key not in ["id", "user_id"]
+                        }
+                        for trade in demo_history.data
+                    ]
+
+                    st.dataframe(
+                        display_trades,
+                        use_container_width=True,
+                        hide_index=True
+                    )
+                else:
+                    st.info("No demo trades recorded yet.")
+
+            except Exception as e:
+                st.error(f"Could not load demo trade history: {e}")
+
+        if selected_page == "Support":
+            st.title("🆘 Support Center")
+            st.caption("Get help with using AI Forex Trader.")
+
+            st.subheader("Frequently Asked Questions")
+
+            with st.expander("How do I connect my Exness account?"):
+                st.write(
+                    "Open Settings, enter your Exness Account ID, "
+                    "API Key and Private Key, then tap Save Exness Credentials."
+                )
+
+            with st.expander("How do I use the AI Trading page?"):
+                st.write(
+                    "Open AI Trading to use the demo simulator, "
+                    "risk calculators and market analysis tools."
+                )
+
+            with st.expander("Does the app trade automatically?"):
+                st.write(
+                    "Automatic trading is disabled by default. "
+                    "Do not enable it until you are ready and have checked "
+                    "that your demo account and instruments are available."
+                )
+
+            with st.expander("Is my Exness information protected?"):
+                st.write(
+                    "Your Exness credentials are encrypted before they are saved."
+                )
+
+            st.subheader("Need More Help?")
+            st.info(
+                "If you experience a problem, note the error message "
+                "and contact the app support team."
+            )
+            st.subheader("📩 Contact Support")
+
+            with st.form("support_contact_form"):
+                support_subject = st.text_input(
+                    "Subject",
+                    placeholder="What do you need help with?"
+                )
+
+                support_message = st.text_area(
+                    "Describe your problem",
+                    placeholder="Write your message here..."
+                )
+
+                support_submit = st.form_submit_button(
+                    "Send Support Message"
+                )
+
+                if support_submit:
+                    if not support_subject.strip() or not support_message.strip():
+                        st.warning("Please enter both a subject and a message.")
+                    else:
+                        try:
+                            supabase.table("support_messages").insert({
+                                "user_id": user.id,
+                                "subject": support_subject.strip(),
+                                "message": support_message.strip()
+                            }).execute()
+
+                            st.success("Your support message was sent successfully!")
+
+                        except Exception as e:
+                            st.error(f"Could not send support message: {e}")
+            st.divider()
+            st.subheader("📬 My Support Requests & Replies")
+
+            try:
+                my_support_result = supabase.table(
+                    "support_messages"
+                ).select(
+                    "*"
+                ).eq(
+                    "user_id", user.id
+                ).order(
+                    "created_at", desc=True
+                ).execute()
+
+                my_support_messages = my_support_result.data or []
+
+                if my_support_messages:
+                    for my_request in my_support_messages:
+                        with st.expander(my_request["subject"]):
+                            st.write("**Your Message:**")
+                            st.write(my_request["message"])
+
+                            if my_request.get("admin_reply"):
+                                st.success("Admin has replied!")
+                                st.write("**Admin Reply:**")
+                                st.write(my_request["admin_reply"])
+                                st.caption(
+                                    f"Replied: {my_request.get('replied_at', 'Date unavailable')}"
+                                )
+                            else:
+                                st.warning("Awaiting admin response.")
+                else:
+                    st.info("You have not submitted any support requests yet.")
+
+            except Exception as e:
+                st.error(f"Could not load your support requests: {e}")
+            if user_role == "admin":
+                st.divider()
+                st.title("🔐 Admin Support Inbox")
+
+                try:
+                    support_result = supabase.table(
+                        "support_messages"
+                    ).select(
+                        "*"
+                    ).order(
+                        "created_at", desc=True
+                    ).execute()
+
+                    support_requests = support_result.data or []
+
+                    st.write(
+                        f"Total support messages: {len(support_requests)}"
+                    )
+
+                    if support_requests:
+                        for request in support_requests:
+                            with st.expander(request["subject"]):
+                             if request.get("admin_reply"):
+                                st.success("Status: REPLIED")
+                             else:
+                                st.warning("Status: PENDING")
+                                st.write("**Message:**")
+                                st.write(request["message"])
+                                st.write("**User ID:**")
+                                st.write(request["user_id"])
+                                st.write("**Submitted:**")
+                                st.write(request["created_at"])
+
+                                st.divider()
+                                st.write("**Admin Reply**")
+
+                                reply_text = st.text_area(
+                                    "Write your reply",
+                                    value=request.get("admin_reply") or "",
+                                    key=f"reply_{request['id']}"
+                                )
+
+                                if st.button(
+                                    "Send Reply",
+                                    key=f"send_reply_{request['id']}"
+                                ):
+                                    if not reply_text.strip():
+                                        st.warning("Please write a reply first.")
+                                    else:
+                                        try:
+                                            from datetime import datetime, timezone
+
+                                            supabase.table(
+                                                "support_messages"
+                                            ).update({
+                                                "admin_reply": reply_text.strip(),
+                                                "replied_at": datetime.now(
+                                                    timezone.utc
+                                                ).isoformat()
+                                            }).eq(
+                                                "id", request["id"]
+                                            ).execute()
+
+                                            st.success("Reply saved successfully!")
+                                            st.rerun()
+
+                                        except Exception as e:
+                                            st.error(
+                                                f"Could not save reply: {e}"
+                                            )
+                    else:
+                        st.info("No support messages yet.")
+
+                except Exception as e:
+                    st.error(f"Could not load support messages: {e}")
+                        
+        if st.button("Logout"):
+            supabase.auth.sign_out()
+            st.session_state.user = None
+            st.rerun()
+
+    except Exception as e:
+        st.error(f"Session check error: {e}")
+        
+ # EXNESS READ-ONLY CONNECTION TEST
+
+import base64
+import hashlib
+import re
+import time
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+
 def encrypt_exness_credential(value):
     key = st.secrets["CREDENTIAL_ENCRYPTION_KEY"]
     cipher = Fernet(key.encode())
@@ -2049,1309 +3351,6 @@ else:
                 "Order submission is not connected yet. "
                 "These details are for preparation only."
             )
-def exness_signed_headers(
-    path,
-    method="GET",
-    body=b"",
-    idempotency_key="",
-    api_key=None,
-    private_text=None
-):
-    if not api_key or not private_text:
-        raise ValueError("User Exness credentials are required.")
-
-    private_text = private_text.strip()
-
-    raw_key = bytes.fromhex(private_text)
-
-    if len(raw_key) != 64:
-        raise ValueError("Invalid Exness private key length.")
-
-    signing_key = Ed25519PrivateKey.from_private_bytes(
-        raw_key[:32]
-    )
-
-    timestamp = int(time.time() * 1000)
-
-    if isinstance(body, str):
-        body = body.encode("utf-8")
-
-    body_hash = base64.urlsafe_b64encode(
-        hashlib.sha256(body).digest()
-    ).decode().rstrip("=")
-
-    payload = json.dumps({
-        "api_key": api_key,
-        "idempotency_key": idempotency_key,
-        "timestamp": timestamp,
-        "sign_version": 1,
-        "method": method.upper(),
-        "path": path,
-        "body_hash": body_hash
-    }, separators=(",", ":")).encode("utf-8")
-
-    return {
-        "EXN-API-KEY": api_key,
-        "EXN-IDEMPOTENCY-KEY": idempotency_key,
-        "EXN-TIMESTAMP": str(timestamp),
-        "EXN-SIGN-VERSION": "1",
-        "EXN-DATA": base64.urlsafe_b64encode(
-            payload
-        ).decode().rstrip("="),
-        "EXN-SIGN": base64.urlsafe_b64encode(
-            signing_key.sign(payload)
-        ).decode().rstrip("=")
-    }
-
-
-def exness_get_request(host, path, account_id):
-    credentials = get_exness_credentials(account_id)
-
-    if not credentials:
-        raise ValueError("No Exness credentials found for this account.")
-
-    headers = exness_signed_headers(
-        path,
-        method="GET",
-        body=b"",
-        idempotency_key="",
-        api_key=credentials["api_key"],
-        private_text=credentials["private_key"]
-    )
-
-    headers["Accept"] = "application/json"
-    headers["User-Agent"] = "AI-Forex-Trader/1.0"
-
-    response = requests.get(
-        host + path,
-        headers=headers,
-        timeout=15,
-        allow_redirects=False
-    )
-
-    if response.status_code != 200:
-        raise ValueError(
-            f"Exness returned HTTP {response.status_code}: {response.text}"
-        )
-
-    return response.json()
-    
-def exness_get_operation_status(host, account_id, operation_id):
-    account_id = str(account_id).strip().lstrip("#")
-    operation_id = str(operation_id).strip()
-
-    if not account_id.isdigit():
-        raise ValueError("Invalid Exness account ID.")
-
-    if not operation_id.isdigit():
-        raise ValueError("Invalid Exness operation ID.")
-
-    if len(operation_id) > 20:
-        raise ValueError("Exness operation ID is too long.")
-
-    path = (
-        f"/v1/trading/accounts/{account_id}"
-        f"/operations/{operation_id}"
-    )
-
-    return exness_get_request(
-        host,
-        path,
-        account_id
-    )
-
-
-def exness_get_latest_tick(host, account_id, instrument, timeout=15):
-    """Read one fresh bid/ask tick from Exness without placing a trade."""
-    account_id = str(account_id).strip().lstrip("#")
-    instrument = str(instrument).upper().strip()
-
-    if not account_id.isdigit():
-        raise ValueError("Invalid Exness account ID.")
-    if not re.fullmatch(r"[A-Z0-9._-]{1,11}", instrument):
-        raise ValueError("Invalid Exness instrument.")
-
-    credentials = get_exness_credentials(account_id)
-    if not credentials:
-        raise ValueError("No Exness credentials found.")
-
-    path = f"/v1/server-events/accounts/{account_id}/ws/ticks"
-    headers = exness_signed_headers(
-        path,
-        method="GET",
-        body=b"",
-        idempotency_key="",
-        api_key=credentials["api_key"],
-        private_text=credentials["private_key"]
-    )
-    headers["User-Agent"] = "AI-Forex-Trader/1.0"
-
-    if host.startswith("https://"):
-        ws_host = "wss://" + host[len("https://"):]
-    elif host.startswith("http://"):
-        ws_host = "ws://" + host[len("http://"):]
-    elif host.startswith(("wss://", "ws://")):
-        ws_host = host
-    else:
-        raise ValueError("Invalid Exness access point.")
-
-    connection = None
-    try:
-        connection = websocket.create_connection(
-            ws_host.rstrip("/") + path,
-            header=[f"{key}: {value}" for key, value in headers.items()],
-            timeout=timeout,
-            subprotocols=["exness-ws-protocol"]
-        )
-        connection.send(json.dumps({
-            "id": exness_create_idempotency_key(),
-            "subscribe": {
-                "event": "ticks",
-                "instruments": [instrument],
-                "send-last-ticks-on-subscribe": True
-            }
-        }))
-
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            try:
-                connection.settimeout(
-                    min(2, max(0.2, deadline - time.monotonic()))
-                )
-                message = json.loads(connection.recv())
-            except websocket.WebSocketTimeoutException:
-                continue
-
-            if not isinstance(message, dict):
-                continue
-            if str(message.get("instrument", "")).upper() != instrument:
-                continue
-            if message.get("bid") is None or message.get("ask") is None:
-                continue
-
-            tick_timestamp = message.get("timestamp")
-            if not isinstance(tick_timestamp, str) or not tick_timestamp.strip():
-                continue
-            try:
-                parsed_tick_time = datetime.fromisoformat(
-                    tick_timestamp.strip().replace("Z", "+00:00")
-                )
-                if parsed_tick_time.tzinfo is None:
-                    continue
-                tick_age = (
-                    datetime.now(timezone.utc)
-                    - parsed_tick_time.astimezone(timezone.utc)
-                ).total_seconds()
-            except (TypeError, ValueError):
-                continue
-            if tick_age < -5 or tick_age > 15:
-                continue
-
-            bid = Decimal(str(message["bid"]))
-            ask = Decimal(str(message["ask"]))
-            if not bid.is_finite() or not ask.is_finite() or bid <= 0 or ask < bid:
-                raise ValueError("Exness returned an invalid market tick.")
-
-            return {
-                "instrument": instrument,
-                "bid": format(bid, "f"),
-                "ask": format(ask, "f"),
-                "timestamp": tick_timestamp
-            }
-
-        raise ValueError(
-            f"No current Exness price tick received for {instrument}."
-        )
-    finally:
-        if connection:
-            connection.close()
-
-
-st.subheader("🤖 AI Trading Signals")
-
-            st.info("Demo analysis only — no real trades are placed.")
-
-            if st.button(
-                "Run Exness AI Dry-Run Check (No Trade)",
-                key="run_exness_ai_dry_run"
-            ):
-                st.session_state.exness_dry_run_results = []
-                try:
-                    dry_account = st.session_state.get("exness_account_data")
-                    dry_snapshot = st.session_state.get("exness_snapshot_data")
-                    dry_host = st.session_state.get("exness_access_point")
-                    dry_account_id = st.session_state.get("exness_account_id")
-                    dry_conditions = st.session_state.get(
-                        "exness_instrument_conditions", {}
-                    )
-
-                    if not all([
-                        dry_account,
-                        dry_snapshot,
-                        dry_host,
-                        dry_account_id
-                    ]):
-                        raise ValueError(
-                            "Connect your Exness demo account using "
-                            "Test Exness Read-Only Connection first."
-                        )
-
-                    if dry_account.get("is_demo") is not True:
-                        raise ValueError(
-                            "Safety stop: only a confirmed Exness demo account is allowed."
-                        )
-
-                    for dry_pair, dry_symbol in [
-                        ("EURUSD", "EUR/USD"),
-                        ("GBPUSD", "GBP/USD")
-                    ]:
-                        try:
-                            dry_prices, dry_price_error = get_historical_prices(
-                                dry_symbol
-                            )
-                            if dry_price_error or not dry_prices:
-                                raise ValueError(
-                                    dry_price_error or "Market prices unavailable."
-                                )
-
-                            dry_signal, dry_reason, dry_confidence, dry_trend = (
-                                analyse_market(dry_prices)
-                            )
-
-                            dry_score = 0
-                            if (
-                                dry_signal == "BUY"
-                                and dry_trend == "UPTREND"
-                            ) or (
-                                dry_signal == "SELL"
-                                and dry_trend == "DOWNTREND"
-                            ):
-                                dry_score += 40
-                            if dry_confidence >= 70:
-                                dry_score += 30
-                            elif dry_confidence >= 50:
-                                dry_score += 20
-                            if dry_trend in ["UPTREND", "DOWNTREND"]:
-                                dry_score += 30
-
-                            if dry_score < 80:
-                                st.session_state.exness_dry_run_results.append({
-                                    "instrument": dry_pair,
-                                    "status": "BLOCKED",
-                                    "reason": (
-                                        f"AI score {dry_score}/100 is below 80."
-                                    )
-                                })
-                                continue
-
-                            dry_pair_conditions = dry_conditions.get(dry_pair)
-                            if not dry_pair_conditions:
-                                raise ValueError(
-                                    "Exness instrument conditions are unavailable."
-                                )
-
-                            dry_tick = exness_get_latest_tick(
-                                dry_host,
-                                dry_account_id,
-                                dry_pair
-                            )
-                            dry_atr, dry_atr_error = get_historical_atr(
-                                dry_symbol
-                            )
-                            if dry_atr_error or dry_atr is None:
-                                raise ValueError(
-                                    dry_atr_error or "ATR data unavailable."
-                                )
-
-                            dry_plan = exness_build_dry_run_execution_plan(
-                                instrument=dry_pair,
-                                signal=dry_signal,
-                                trend=dry_trend,
-                                confidence=dry_confidence,
-                                tick=dry_tick,
-                                atr=dry_atr,
-                                account_data=dry_account,
-                                snapshot_data=dry_snapshot,
-                                instrument_conditions=dry_pair_conditions
-                            )
-                            st.session_state.exness_dry_run_results.append({
-                                "instrument": dry_pair,
-                                "status": "READY FOR REVIEW",
-                                "plan": dry_plan
-                            })
-
-                        except Exception as pair_error:
-                            st.session_state.exness_dry_run_results.append({
-                                "instrument": dry_pair,
-                                "status": "BLOCKED",
-                                "reason": str(pair_error)
-                            })
-
-                except Exception as dry_error:
-                    st.error(f"Exness dry-run could not start: {dry_error}")
-
-            for dry_result in st.session_state.get(
-                "exness_dry_run_results", []
-            ):
-                st.write(f"**{dry_result['instrument']} — {dry_result['status']}**")
-                if dry_result["status"] == "READY FOR REVIEW":
-                    st.json(dry_result["plan"])
-                    st.success(
-                        "Safety checks passed. This is a preview only; "
-                        "no Exness order was submitted."
-                    )
-                else:
-                    st.warning(dry_result.get("reason", "Trade blocked."))
-
-            st.caption(
-                "This check only analyses and prepares a proposed order. "
-                "It never submits an order."
-            )
-        
-       
-            st.subheader("Risk Management Calculator")
-
-            account_balance = float(demo_balance)
-
-            st.metric(
-                "Demo Account Balance",
-                f"${account_balance:,.2f}"
-            )
-
-            risk_percent = st.slider(
-                "Risk per Trade (%)",
-                min_value=0.5,
-                max_value=5.0,
-                value=1.0,
-                step=0.5
-            )
-
-            reward_ratio = st.selectbox(
-                "Risk to Reward Ratio",
-                ["1:1", "1:2", "1:3"]
-            )
-
-            risk_amount = account_balance * risk_percent / 100
-            if risk_percent > 2:
-                st.warning("High risk! You are risking more than 2% of your account.")
-            else:
-                st.success("Your selected risk is within the 2% limit.")
-            reward_multiple = int(reward_ratio.split(":")[1])
-
-            profit_target = risk_amount * reward_multiple
-
-            st.metric("Maximum Demo Risk", f"${risk_amount:.2f}")
-
-            st.metric("Potential Profit Target", f"${profit_target:.2f}")
-        
-        
-            st.subheader("Stop-Loss and Take-Profit Calculator")
-
-            trade_direction = st.selectbox(
-                "Trade Direction",
-                ["BUY", "SELL"]
-            )
-
-            entry_price = st.number_input(
-                "Entry Price",
-                min_value=0.00001,
-                value=1.10000,
-                format="%.5f"
-            )
-
-            stop_loss = st.number_input(
-                "Stop-Loss Price",
-                min_value=0.00001,
-                value=1.09500,
-                format="%.5f"
-            )
-
-            target_ratio = st.selectbox(
-                "Target Risk-to-Reward",
-                ["1:1", "1:2", "1:3"]
-            )
-
-            reward_multiple = int(target_ratio.split(":")[1])
-
-            if trade_direction == "BUY" and stop_loss < entry_price:
-                risk_distance = entry_price - stop_loss
-                take_profit = entry_price + (risk_distance * reward_multiple)
-
-                st.metric("Stop-Loss", f"{stop_loss:.5f}")
-                st.metric("Take-Profit", f"{take_profit:.5f}")
-
-            elif trade_direction == "SELL" and stop_loss > entry_price:
-                risk_distance = stop_loss - entry_price
-                take_profit = entry_price - (risk_distance * reward_multiple)
-
-                st.metric("Stop-Loss", f"{stop_loss:.5f}")
-                st.metric("Take-Profit", f"{take_profit:.5f}")
-
-            else:
-                st.warning("Your stop-loss price is on the wrong side of your entry price.")
-            
-            st.subheader("Position Size Calculator")
-
-            st.info("This calculator assumes your account balance is in USD and uses EUR/USD or GBP/USD.")
-
-            position_pair = st.selectbox(
-                "Currency Pair for Position Size",
-                ["EUR/USD", "GBP/USD"]
-            )
-
-            position_entry = st.number_input(
-                "Position Entry Price",
-                min_value=0.00001,
-                value=1.10000,
-                format="%.5f"
-            )
-
-            position_stop = st.number_input(
-                "Position Stop-Loss Price",
-                min_value=0.00001,
-                value=1.09500,
-                format="%.5f"
-            )
-
-            position_max_risk = demo_balance * 0.01
-
-            position_risk_input = st.number_input(
-                "Amount to Risk ($)",
-                min_value=0.01,
-                value=10.0
-            )
-
-            position_risk = min(
-                position_risk_input,
-                position_max_risk
-            )
-
-            if position_risk_input > position_max_risk:
-                st.warning(
-                    f"Risk reduced to your 1% maximum: "
-                    f"${position_max_risk:.2f}"
-                )
-
-            st.info(
-                f"Maximum permitted risk: ${position_max_risk:.2f}"
-            )
-
-            stop_distance = abs(position_entry - position_stop)
-
-            if stop_distance > 0:
-                position_units = position_risk / stop_distance
-                lot_size = position_units / 100000
-
-                st.metric("Position Size (Units)", f"{position_units:,.0f}")
-                st.metric("Estimated Lot Size", f"{lot_size:.4f}")
-
-            else:
-                 st.warning("Entry price and stop-loss must be different.")
-        
-            st.subheader("Automatic Demo Analysis")
-            
-        
-            if st.button("Analyse All Markets"):
-
-                pairs = ["EUR/USD", "GBP/USD", "USD/JPY"]
-                auto_demo_trading = False
-                auto_trade_score_limit = 80
-                auto_trade_units = 1000
-                for pair in pairs:
-
-                    prices, error = get_historical_prices(pair)
-
-                    st.write(f"### {pair}")
-
-                    if error:
-                        st.error(f"Could not analyse {pair}: {error}")
-
-                    else:
-                        signal, reason, confidence, trend = analyse_market(prices)
-                        analysis_col1, analysis_col2 = st.columns(2)
-
-                        with analysis_col1:
-                            st.metric("Trade Confidence", f"{confidence}%")
-
-                        with analysis_col2:
-                            st.metric("Market Trend", trend)
-                        trade_score = 0
-
-                        if signal == "BUY" and trend == "UPTREND":
-                            trade_score += 40
-
-                        elif signal == "SELL" and trend == "DOWNTREND":
-                            trade_score += 40
-
-                        if confidence >= 70:
-                            trade_score += 30
-
-                        elif confidence >= 50:
-                            trade_score += 20
-
-                        if trend in ["UPTREND", "DOWNTREND"]:
-                            trade_score += 30
-
-                        st.metric("AI Trade Score", f"{trade_score}/100")
-                   
-                        # Check daily loss limit
-                        loss_check = supabase.table("demo_trades") \
-                            .select("profit_loss, closed_at") \
-                            .eq("user_id", user.id) \
-                            .eq("status", "CLOSED") \
-                            .execute()
-
-                        check_date = get_lagos_date()
-
-                        daily_closed = []
-
-                        for trade in (loss_check.data or []):
-                            closed_at = trade.get("closed_at")
-
-                            if not closed_at:
-                                continue
-
-                            closed_dt = datetime.fromisoformat(
-                                closed_at.replace("Z", "+00:00")
-                            )
-
-                            if closed_dt.tzinfo is None:
-                                closed_dt = closed_dt.replace(
-                                    tzinfo=ZoneInfo("Africa/Lagos")
-                                )
-
-                            closed_dt = closed_dt.astimezone(
-                                ZoneInfo("Africa/Lagos")
-                            )
-
-                            if closed_dt.date() == check_date:
-                                daily_closed.append(trade)
-
-                        closed_loss_total = sum(
-                            float(trade.get("profit_loss") or 0)
-                            for trade in daily_closed
-                        )
-
-                        open_trade_profit_loss = 0.0
-                        open_loss_data_available = True
-
-                        current_open_trades = supabase.table("demo_trades") \
-                            .select("currency_pair, direction, entry_price, trade_units, created_at") \
-                            .eq("user_id", user.id) \
-                            .eq("status", "OPEN") \
-                            .execute()
-
-                        for open_trade in (current_open_trades.data or []):
-                        
-
-                            live_prices, live_error = get_historical_prices(
-                                open_trade["currency_pair"]
-                            )
-
-                            if live_error or not live_prices:
-                                open_loss_data_available = False
-                                continue
-
-                            current_price = float(live_prices[-1])
-                            entry = float(open_trade["entry_price"])
-                            units = float(open_trade["trade_units"])
-
-                            open_trade_profit_loss += calculate_profit_loss_usd(
-                                open_trade["currency_pair"],
-                                open_trade["direction"],
-                                entry,
-                                current_price,
-                                units
-                            )
-
-                        daily_loss_total = (
-                            closed_loss_total + open_trade_profit_loss
-                        )
-
-                    
-                        # Calculate the 5% daily loss limit
-                        daily_risk_snapshot = supabase.table(
-                            "demo_daily_snapshots"
-                        ).select("starting_equity").eq(
-                            "user_id", user.id
-                        ).eq(
-                            "snapshot_date", check_date.isoformat()
-                        ).limit(1).execute()
-
-                        daily_starting_equity = 0.0
-
-                        if daily_risk_snapshot.data:
-                            daily_starting_equity = float(
-                                daily_risk_snapshot.data[0]["starting_equity"] or 0
-                            )
-
-                        daily_loss_limit = daily_starting_equity * 0.05
-
-                        # Check whether trading is already locked today
-                        daily_lock_check = supabase.table(
-                            "daily_trading_locks"
-                        ).select("user_id").eq(
-                            "user_id", user.id
-                        ).eq(
-                            "lock_date", check_date.isoformat()
-                        ).execute()
-
-                        daily_trading_locked = bool(
-                            daily_lock_check.data
-                        )
-
-                        if (
-                            open_loss_data_available
-                            and daily_starting_equity > 0
-                            and daily_loss_total <= -daily_loss_limit
-                            and not daily_trading_locked
-                        ):
-                            supabase.table("daily_trading_locks").insert({
-                                "user_id": user.id,
-                                "lock_date": check_date.isoformat()
-                            }).execute()
-
-                            daily_trading_locked = True
-
-                        if daily_trading_locked:
-                            st.error(
-                                "DAILY TRADING SHUTDOWN ACTIVE: "
-                                "Your 5% daily loss limit has been reached. "
-                                "New demo trades are locked until tomorrow."
-                            )
-
-
-                        # Keep trying to close trades while locked
-                        if daily_trading_locked:
-                            emergency_trades = supabase.table(
-                                "demo_trades"
-                            ).select("*").eq(
-                                "user_id", user.id
-                            ).eq(
-                                "status", "OPEN"
-                            ).execute()
-
-                            for emergency_trade in (emergency_trades.data or []):
-                                try:
-                                    emergency_prices, emergency_error = get_historical_prices(
-                                        emergency_trade["currency_pair"]
-                                    )
-
-                                    if emergency_error or not emergency_prices:
-                                        st.warning(
-                                            f"Could not close {emergency_trade['currency_pair']}. "
-                                            "Market price unavailable."
-                                        )
-                                        continue
-
-                                    emergency_price = float(emergency_prices[-1])
-                                    emergency_entry = float(emergency_trade["entry_price"])
-                                    emergency_units = float(emergency_trade["trade_units"])
-
-                                    emergency_pl = calculate_profit_loss_usd(
-                                        emergency_trade["currency_pair"],
-                                        emergency_trade["direction"],
-                                        emergency_entry,
-                                        emergency_price,
-                                        emergency_units
-                                    )
-
-                                    supabase.table("demo_trades").update({
-                                        "exit_price": emergency_price,
-                                        "profit_loss": emergency_pl,
-                                        "status": "CLOSED",
-                                        "closed_at": get_lagos_now().isoformat()
-                                    }).eq(
-                                        "id", emergency_trade["id"]
-                                    ).eq(
-                                        "user_id", user.id
-                                    ).eq(
-                                        "status", "OPEN"
-                                    ).execute()
-                                except Exception as e:
-                                    st.error(
-                                        f"Emergency closing error: {e}"
-                                    )
-
-                        if not open_loss_data_available:
-                            st.warning(
-                                "Cannot verify losses on open trades. "
-                                "Automatic demo entries are paused until market data is available."
-                            )
-                        elif daily_starting_equity <= 0:
-                            st.error(
-                                "Daily starting demo equity is unavailable. "
-                                "Automatic demo entries are paused."
-                            )
-                        elif daily_loss_total <= -daily_loss_limit:
-                            st.error(
-                                f"Daily loss limit reached (5% = ${daily_loss_limit:,.2f}). "
-                                "Automatic demo entries are paused."
-                            )
-                        # Calculate current demo balance for risk sizing
-                        risk_closed_trades = supabase.table(
-                            "demo_trades"
-                        ).select("profit_loss").eq(
-                            "user_id", user.id
-                        ).eq(
-                            "status", "CLOSED"
-                        ).execute()
-
-                        risk_total_profit = sum(
-                            float(item.get("profit_loss") or 0)
-                            for item in (risk_closed_trades.data or [])
-                        )
-
-                        risk_demo_balance = 1000.0 + risk_total_profit
-
-                        # Maximum risk: 1% of demo balance
-                        if risk_demo_balance <= 0:
-                            risk_amount = 0.0
-                            st.error(
-                                "Demo balance is zero or negative. "
-                                "Automatic demo entries are disabled."
-                            )
-                        else:
-                            risk_amount = risk_demo_balance * 0.01       
-                        # Automatic Demo Trade Execution
-                    
-                        if (
-                            False
-                            and open_loss_data_available
-                            and not daily_trading_locked
-                            and daily_starting_equity > 0
-                            and daily_loss_total > -daily_loss_limit
-                            and risk_amount > 0
-                            and trade_score >= 80
-                            and signal in ["BUY", "SELL"]
-                            and trend in ["UPTREND", "DOWNTREND"]
-                        ):
-                            try:
-                                latest_price = float(prices[-1])
-
-                                existing_trade = supabase.table("demo_trades") \
-                                    .select("id") \
-                                    .eq("user_id", user.id) \
-                                    .eq("currency_pair", pair) \
-                                    .eq("status", "OPEN") \
-                                    .execute()
-
-                                open_positions_result = supabase.table(
-                                    "demo_trades"
-                                ).select("id").eq(
-                                    "user_id", user.id
-                                ).eq(
-                                    "status", "OPEN"
-                                ).execute()
-
-                                total_open_positions = len(
-                                    open_positions_result.data or []
-                                )
-
-                                if total_open_positions >= 3:
-                                    st.warning(
-                                        "Maximum of 3 open demo positions reached. "
-                                        "No additional demo trade will be opened."
-                                    )
-
-                                elif existing_trade.data:
-                                    st.info(
-                                        f"An open demo trade already exists for {pair}."
-                                    )
-
-
-                                else:
-                                    stop_loss_price = (
-                                        latest_price * 0.995
-                                        if signal == "BUY"
-                                        else latest_price * 1.005
-                                    )
-
-                                    take_profit_price = (
-                                        latest_price * 1.010
-                                        if signal == "BUY"
-                                        else latest_price * 0.990
-                                    )
-
-                                    stop_distance = abs(
-                                        latest_price - stop_loss_price
-                                    )
-
-                                    if pair.endswith("/JPY"):
-                                        risk_per_unit = (
-                                            stop_distance / stop_loss_price
-                                        )
-                                    else:
-                                        risk_per_unit = stop_distance
-
-                                    if risk_per_unit <= 0 or risk_amount <= 0:
-                                        raise ValueError(
-                                            "Invalid risk or stop-loss calculation."
-                                        )
-
-                                    calculated_units = int(
-                                        risk_amount / risk_per_unit
-                                    )
-
-                                    if calculated_units < 1:
-                                        raise ValueError(
-                                            "Calculated trade size is too small."
-                                        )
-                                    supabase.table("demo_trades").insert({
-                                        "user_id": user.id,
-                                        "currency_pair": pair,
-                                        "direction": signal,
-                                        "entry_price": latest_price,
-                                        "trade_units": calculated_units,
-                                        "stop_loss": stop_loss_price,
-                                        "take_profit": take_profit_price,
-                                        "status": "OPEN"
-                                    }).execute()
-
-                                    st.success(
-                                        f"Automatic demo {signal} trade opened for {pair} "
-                                        f"at {latest_price}!"
-                                    )
-
-                            except Exception as e:
-                                st.error(
-                                    f"Automatic demo trade error for {pair}: {e}"
-                                )
-                        if trade_score >= 80 and signal == "BUY":
-                            st.success("🚨 AI ALERT: Strong BUY opportunity detected!")
-
-                        elif trade_score >= 80 and signal == "SELL":
-                              st.error("🚨 AI ALERT: Strong SELL opportunity detected!")
-
-                        elif trade_score < 60:
-                            st.warning("⚠️ AI ALERT: Weak trading setup. Be patient.")
-
-                        else:
-                            st.info("ℹ️ AI ALERT: Moderate trading setup.")
-                        if trade_score >= 80:
-                            st.success("Strong Trading Setup")
-
-                        elif trade_score >= 60:
-                            st.info("Moderate Trading Setup")
-
-                        else:
-                            st.warning("Weak Trading Setup")
-                        if signal == "BUY" and trend == "UPTREND" and confidence >= 70:
-                            st.success("AI Recommendation: Strong BUY setup for demo testing.")
-
-                        elif signal == "SELL" and trend == "DOWNTREND" and confidence >= 70:
-                            st.error("AI Recommendation: Strong SELL setup for demo testing.")
-
-                        elif signal == "HOLD":
-                            st.warning("AI Recommendation: Wait. No clear trading opportunity.")
-
-                        else:
-                            st.info("AI Recommendation: Weak setup. Wait for better market conditions.")
-                        st.info(f"Analysis: {reason}")
-
-                        if signal == "BUY":
-                            st.success(f"{pair}: BUY")
-
-                        elif signal == "SELL":
-                            st.error(f"{pair}: SELL")
-
-                        else:
-                            st.warning(f"{pair}: HOLD")
-
-                        try:
-                            supabase.table("trading_history").insert({
-                                "user_id": user.id,
-                                "currency_pair": pair,
-                                "signal": signal
-                            }).execute()
-
-                            st.success("Signal saved to trading history!")
-
-                        except Exception as e:
-                            st.error(f"Could not save signal: {e}")
-                        
-        if selected_page == "History": 
-            st.subheader("Your Trading History")
-
-            try:
-                history = supabase.table("trading_history") \
-                    .select("currency_pair, signal, created_at") \
-                    .eq("user_id", user.id) \
-                    .order("created_at", desc=True) \
-                    .execute()
-
-                if history.data:
-                    history_col1, history_col2 = st.columns(2)
-
-                    with history_col1:
-                        st.metric("Total AI Signals", len(history.data))
-
-                    with history_col2:
-                        buy_signals = sum(
-                            1 for item in history.data
-                            if item.get("signal") == "BUY"
-                        )
-                        st.metric("BUY Signals", buy_signals)
-
-                    st.dataframe(
-                       history.data,
-                       use_container_width=True,
-                       hide_index=True
-                    )
-                else:
-                    st.info("No trading history yet.")
-
-            except Exception as e:
-                st.error(f"Could not load trading history: {e}")
-            
-            st.subheader("Demo Trade History")
-
-            try:
-                demo_history = supabase.table("demo_trades") \
-                    .select("*") \
-                    .eq("user_id", user.id) \
-                    .order("created_at", desc=True) \
-                    .execute()
-                all_trades = demo_history.data or []
-
-                closed_trades = [
-                    trade for trade in all_trades
-                    if trade.get("status") == "CLOSED"
-                ]
-
-                winning_trades = [
-                    trade for trade in closed_trades
-                    if float(trade.get("profit_loss") or 0) > 0
-                ]
-
-                total_profit_loss = sum(
-                    float(trade.get("profit_loss") or 0)
-                    for trade in closed_trades
-                )
-
-                win_rate = (
-                    len(winning_trades) / len(closed_trades) * 100
-                    if closed_trades else 0
-                )
-
-                st.subheader("AI Trading Journal")
-                journal_col1, journal_col2, journal_col3, journal_col4 = st.columns(4)
-
-                with journal_col1:
-                    st.metric("Total Closed Trades", len(closed_trades))
-
-                with journal_col2:
-                    st.metric("Winning Trades", len(winning_trades))
-
-                with journal_col3:
-                    st.metric("Win Rate", f"{win_rate:.1f}%")
-
-                with journal_col4:
-                    st.metric("Total Profit/Loss", f"${total_profit_loss:.2f}")
-                st.subheader("AI Strategy Learning")
-                st.subheader("BUY/SELL Performance Analysis")
-
-                if closed_trades:
-                    pair_results = {}
-
-                    for trade in closed_trades:
-                        pair = trade.get("currency_pair")
-                        profit = float(trade.get("profit_loss") or 0)
-
-                        if pair not in pair_results:
-                            pair_results[pair] = 0
-
-                        pair_results[pair] += profit
-
-                    best_pair = max(pair_results, key=pair_results.get)
-
-                    st.markdown(
-                        f"""
-                        <div style="
-                           background-color: #E8F7EE;
-                           color: #14532D;
-                           padding: 15px;
-                           border: 1px solid #9AD5AE;
-                           border-radius: 10px;
-                           font-weight: bold;
-                           font-size: 17px;
-                       ">
-                           Best Performing Forex Pair: {best_pair}
-                       </div>
-                       """,
-                        unsafe_allow_html=True
-                    )
-
-                    st.write("Performance by Currency Pair:")
-
-                    for pair, profit in pair_results.items():
-                      st.write(f"{pair}: ${profit:.2f}")
-
-                else:
-                    st.info("Close some demo trades before strategy learning can begin.")
-
-                buy_trades = [
-                    trade for trade in closed_trades
-                    if trade.get("direction") == "BUY"
-                ]
-
-                sell_trades = [
-                    trade for trade in closed_trades
-                    if trade.get("direction") == "SELL"
-                ]
-
-                winning_buys = [
-                    trade for trade in buy_trades
-                    if float(trade.get("profit_loss") or 0) > 0
-                ]
-
-                winning_sells = [
-                    trade for trade in sell_trades
-                    if float(trade.get("profit_loss") or 0) > 0
-                ]
-
-                buy_win_rate = (
-                    len(winning_buys) / len(buy_trades) * 100
-                    if buy_trades else 0
-                )
-
-                sell_win_rate = (
-                    len(winning_sells) / len(sell_trades) * 100
-                    if sell_trades else 0
-                )
-                performance_col1, performance_col2, performance_col3, performance_col4 = st.columns(4)
-
-                with performance_col1:
-                    st.metric("Total BUY Trades", len(buy_trades))
-
-                with performance_col2:
-                    st.metric("Total SELL Trades", len(sell_trades))
-
-                with performance_col3:
-                    st.metric("BUY Win Rate", f"{buy_win_rate:.1f}%")
-
-                with performance_col4:
-                    st.metric("SELL Win Rate", f"{sell_win_rate:.1f}%")
-            
-                if demo_history.data:
-                    display_trades = [
-                        {
-                            key: value
-                            for key, value in trade.items()
-                            if key not in ["id", "user_id"]
-                        }
-                        for trade in demo_history.data
-                    ]
-
-                    st.dataframe(
-                        display_trades,
-                        use_container_width=True,
-                        hide_index=True
-                    )
-                else:
-                    st.info("No demo trades recorded yet.")
-
-            except Exception as e:
-                st.error(f"Could not load demo trade history: {e}")
-
-        if selected_page == "Support":
-            st.title("🆘 Support Center")
-            st.caption("Get help with using AI Forex Trader.")
-
-            st.subheader("Frequently Asked Questions")
-
-            with st.expander("How do I connect my Exness account?"):
-                st.write(
-                    "Open Settings, enter your Exness Account ID, "
-                    "API Key and Private Key, then tap Save Exness Credentials."
-                )
-
-            with st.expander("How do I use the AI Trading page?"):
-                st.write(
-                    "Open AI Trading to use the demo simulator, "
-                    "risk calculators and market analysis tools."
-                )
-
-            with st.expander("Does the app trade automatically?"):
-                st.write(
-                    "Automatic trading is disabled by default. "
-                    "Do not enable it until you are ready and have checked "
-                    "that your demo account and instruments are available."
-                )
-
-            with st.expander("Is my Exness information protected?"):
-                st.write(
-                    "Your Exness credentials are encrypted before they are saved."
-                )
-
-            st.subheader("Need More Help?")
-            st.info(
-                "If you experience a problem, note the error message "
-                "and contact the app support team."
-            )
-            st.subheader("📩 Contact Support")
-
-            with st.form("support_contact_form"):
-                support_subject = st.text_input(
-                    "Subject",
-                    placeholder="What do you need help with?"
-                )
-
-                support_message = st.text_area(
-                    "Describe your problem",
-                    placeholder="Write your message here..."
-                )
-
-                support_submit = st.form_submit_button(
-                    "Send Support Message"
-                )
-
-                if support_submit:
-                    if not support_subject.strip() or not support_message.strip():
-                        st.warning("Please enter both a subject and a message.")
-                    else:
-                        try:
-                            supabase.table("support_messages").insert({
-                                "user_id": user.id,
-                                "subject": support_subject.strip(),
-                                "message": support_message.strip()
-                            }).execute()
-
-                            st.success("Your support message was sent successfully!")
-
-                        except Exception as e:
-                            st.error(f"Could not send support message: {e}")
-            st.divider()
-            st.subheader("📬 My Support Requests & Replies")
-
-            try:
-                my_support_result = supabase.table(
-                    "support_messages"
-                ).select(
-                    "*"
-                ).eq(
-                    "user_id", user.id
-                ).order(
-                    "created_at", desc=True
-                ).execute()
-
-                my_support_messages = my_support_result.data or []
-
-                if my_support_messages:
-                    for my_request in my_support_messages:
-                        with st.expander(my_request["subject"]):
-                            st.write("**Your Message:**")
-                            st.write(my_request["message"])
-
-                            if my_request.get("admin_reply"):
-                                st.success("Admin has replied!")
-                                st.write("**Admin Reply:**")
-                                st.write(my_request["admin_reply"])
-                                st.caption(
-                                    f"Replied: {my_request.get('replied_at', 'Date unavailable')}"
-                                )
-                            else:
-                                st.warning("Awaiting admin response.")
-                else:
-                    st.info("You have not submitted any support requests yet.")
-
-            except Exception as e:
-                st.error(f"Could not load your support requests: {e}")
-            if user_role == "admin":
-                st.divider()
-                st.title("🔐 Admin Support Inbox")
-
-                try:
-                    support_result = supabase.table(
-                        "support_messages"
-                    ).select(
-                        "*"
-                    ).order(
-                        "created_at", desc=True
-                    ).execute()
-
-                    support_requests = support_result.data or []
-
-                    st.write(
-                        f"Total support messages: {len(support_requests)}"
-                    )
-
-                    if support_requests:
-                        for request in support_requests:
-                            with st.expander(request["subject"]):
-                             if request.get("admin_reply"):
-                                st.success("Status: REPLIED")
-                             else:
-                                st.warning("Status: PENDING")
-                                st.write("**Message:**")
-                                st.write(request["message"])
-                                st.write("**User ID:**")
-                                st.write(request["user_id"])
-                                st.write("**Submitted:**")
-                                st.write(request["created_at"])
-
-                                st.divider()
-                                st.write("**Admin Reply**")
-
-                                reply_text = st.text_area(
-                                    "Write your reply",
-                                    value=request.get("admin_reply") or "",
-                                    key=f"reply_{request['id']}"
-                                )
-
-                                if st.button(
-                                    "Send Reply",
-                                    key=f"send_reply_{request['id']}"
-                                ):
-                                    if not reply_text.strip():
-                                        st.warning("Please write a reply first.")
-                                    else:
-                                        try:
-                                            from datetime import datetime, timezone
-
-                                            supabase.table(
-                                                "support_messages"
-                                            ).update({
-                                                "admin_reply": reply_text.strip(),
-                                                "replied_at": datetime.now(
-                                                    timezone.utc
-                                                ).isoformat()
-                                            }).eq(
-                                                "id", request["id"]
-                                            ).execute()
-
-                                            st.success("Reply saved successfully!")
-                                            st.rerun()
-
-                                        except Exception as e:
-                                            st.error(
-                                                f"Could not save reply: {e}"
-                                            )
-                    else:
-                        st.info("No support messages yet.")
-
-                except Exception as e:
-                    st.error(f"Could not load support messages: {e}")
-                        
-        if st.button("Logout"):
-            supabase.auth.sign_out()
-            st.session_state.user = None
-            st.rerun()
-
-    except Exception as e:
-        st.error(f"Session check error: {e}")
-        
- # EXNESS READ-ONLY CONNECTION TEST
-
-import base64
-import hashlib
-import re
-import time
-
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
-
-
 
 def exness_build_atr_order_plan(
     entry_price,
