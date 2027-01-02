@@ -3348,6 +3348,166 @@ import uuid
 
 def exness_create_idempotency_key():
     return str(uuid.uuid4())
+def exness_open_transaction_stream(host, account_id, timeout=15):
+    """Subscribe to transaction events and wait for the initial state snapshot.
+
+    The returned WebSocket remains open so a later order request can be
+    correlated with its final transaction event. This helper never submits
+    an order.
+    """
+    account_id = str(account_id).strip().lstrip("#")
+    if not account_id.isdigit():
+        raise ValueError("Invalid Exness account ID.")
+
+    credentials = get_exness_credentials(account_id)
+    if not credentials:
+        raise ValueError("No Exness credentials found.")
+
+    path = f"/v1/server-events/accounts/{account_id}/ws/events"
+    headers = exness_signed_headers(
+        path,
+        method="GET",
+        body=b"",
+        idempotency_key="",
+        api_key=credentials["api_key"],
+        private_text=credentials["private_key"]
+    )
+    headers["User-Agent"] = "AI-Forex-Trader/1.0"
+
+    if host.startswith("https://"):
+        ws_host = "wss://" + host[len("https://"):]
+    elif host.startswith("http://"):
+        ws_host = "ws://" + host[len("http://"):]
+    elif host.startswith(("wss://", "ws://")):
+        ws_host = host
+    else:
+        raise ValueError("Invalid Exness access point.")
+
+    connection = None
+    try:
+        connection = websocket.create_connection(
+            ws_host.rstrip("/") + path,
+            header=[f"{key}: {value}" for key, value in headers.items()],
+            timeout=timeout
+        )
+        connection.send(json.dumps({
+            "id": exness_create_idempotency_key(),
+            "subscribe": {"event": "transactions"}
+        }))
+
+        acknowledgement = json.loads(connection.recv())
+        if (
+            not isinstance(acknowledgement, dict)
+            or str(acknowledgement.get("code")) != "200"
+        ):
+            raise ValueError(
+                f"Exness transaction subscription failed: {acknowledgement}"
+            )
+
+        deadline = time.monotonic() + timeout
+        snapshot = None
+        while time.monotonic() < deadline:
+            connection.settimeout(
+                min(2, max(0.2, deadline - time.monotonic()))
+            )
+            try:
+                message = connection.recv()
+            except websocket.WebSocketTimeoutException:
+                continue
+
+            if not message:
+                raise ValueError(
+                    "Exness closed the event stream before its state snapshot."
+                )
+            event = json.loads(message)
+            if (
+                isinstance(event, dict)
+                and event.get("event_type") == "trading_state_snapshot"
+            ):
+                snapshot = event
+                break
+
+        if snapshot is None:
+            raise ValueError(
+                "Timed out waiting for Exness trading-state snapshot."
+            )
+
+        return connection, acknowledgement, snapshot
+
+    except Exception:
+        if connection:
+            connection.close()
+        raise
+
+
+def exness_wait_for_transaction_result(
+    connection,
+    client_request_id,
+    operation_id=None,
+    timeout=20
+):
+    """Wait only for the final event belonging to this exact request."""
+    request_id = str(client_request_id or "").strip()
+    if not request_id:
+        raise ValueError("A client request ID is required for event matching.")
+
+    expected_operation = (
+        str(operation_id).strip() if operation_id is not None else None
+    )
+    deadline = time.monotonic() + timeout
+
+    while time.monotonic() < deadline:
+        connection.settimeout(
+            min(2, max(0.2, deadline - time.monotonic()))
+        )
+        try:
+            message = connection.recv()
+        except websocket.WebSocketTimeoutException:
+            continue
+
+        if not message:
+            raise ValueError(
+                "Exness event stream closed before the order result arrived."
+            )
+
+        event = json.loads(message)
+        if not isinstance(event, dict):
+            continue
+        if event.get("event_type") != "transaction_event":
+            continue
+        if str(event.get("client_request_id") or "") != request_id:
+            continue
+
+        received_operation = event.get("operation_id")
+        if expected_operation is not None and str(
+            received_operation or ""
+        ) != expected_operation:
+            continue
+
+        status = event.get("status")
+        if status not in ("success", "rejected", "failed"):
+            continue
+        return event
+
+    raise TimeoutError(
+        "No matching final Exness transaction event was received. "
+        "Check operation status and reconcile the account snapshot; "
+        "do not submit the order again automatically."
+    )
+
+
+def exness_get_checked_operation_status(host, account_id, operation_id):
+    """Read and validate Exness' documented asynchronous operation status."""
+    result = exness_get_operation_status(host, account_id, operation_id)
+    if not isinstance(result, dict):
+        raise ValueError("Exness returned an invalid operation status response.")
+
+    status = result.get("status")
+    if status not in ("pending", "confirmed", "rejected", "failed"):
+        raise ValueError("Exness returned an unknown operation status.")
+    return result
+
+
 def exness_test_server_events(host, account_id):
     account_id = str(account_id).strip().lstrip("#")
 
