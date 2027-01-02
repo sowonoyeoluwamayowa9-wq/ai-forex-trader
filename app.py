@@ -128,8 +128,8 @@ def exness_get_operation_status(host, account_id, operation_id):
     )
 
 
-def exness_get_latest_tick(host, account_id, instrument, timeout=15):
-    """Read one fresh bid/ask tick from Exness without placing a trade."""
+def exness_get_latest_tick(host, account_id, instrument, timeout=20):
+    """Read one fresh bid/ask tick from Exness and surface API errors."""
     account_id = str(account_id).strip().lstrip("#")
     instrument = str(instrument).upper().strip()
 
@@ -180,17 +180,32 @@ def exness_get_latest_tick(host, account_id, instrument, timeout=15):
         }))
 
         deadline = time.monotonic() + timeout
+        last_server_error = None
         while time.monotonic() < deadline:
             try:
                 connection.settimeout(
                     min(2, max(0.2, deadline - time.monotonic()))
                 )
-                message = json.loads(connection.recv())
+                raw_message = connection.recv()
+                message = json.loads(raw_message)
             except websocket.WebSocketTimeoutException:
+                continue
+            except json.JSONDecodeError:
                 continue
 
             if not isinstance(message, dict):
                 continue
+
+            # Exness sends structured error messages on the WebSocket stream.
+            if message.get("code") is not None or message.get("error"):
+                error_name = message.get("name") or message.get("error") or "API error"
+                error_detail = message.get("message") or message.get("description") or ""
+                last_server_error = (
+                    f"Exness tick stream error ({error_name}, "
+                    f"code {message.get('code', 'unknown')}): {error_detail}"
+                ).strip()
+                raise ValueError(last_server_error)
+
             if str(message.get("instrument", "")).upper() != instrument:
                 continue
             if message.get("bid") is None or message.get("ask") is None:
@@ -226,14 +241,17 @@ def exness_get_latest_tick(host, account_id, instrument, timeout=15):
                 "timestamp": tick_timestamp
             }
 
+        if last_server_error:
+            raise ValueError(last_server_error)
         raise ValueError(
-            f"No current Exness price tick received for {instrument}."
+            f"No current {instrument} price tick arrived from Exness "
+            f"within {timeout} seconds. The subscription was accepted only "
+            f"if Exness sent an acknowledgement; an acknowledgement alone "
+            f"does not confirm that a price tick was delivered."
         )
     finally:
         if connection:
             connection.close()
-
-
 def encrypt_exness_credential(value):
     key = st.secrets["CREDENTIAL_ENCRYPTION_KEY"]
     cipher = Fernet(key.encode())
