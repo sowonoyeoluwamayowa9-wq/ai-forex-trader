@@ -3019,6 +3019,92 @@ def exness_get_operation_status(host, account_id, operation_id):
         account_id
     )
 
+
+def exness_get_latest_tick(host, account_id, instrument, timeout=15):
+    """Read one fresh bid/ask tick from Exness without placing a trade."""
+    account_id = str(account_id).strip().lstrip("#")
+    instrument = str(instrument).upper().strip()
+
+    if not account_id.isdigit():
+        raise ValueError("Invalid Exness account ID.")
+    if not re.fullmatch(r"[A-Z0-9._-]{1,11}", instrument):
+        raise ValueError("Invalid Exness instrument.")
+
+    credentials = get_exness_credentials(account_id)
+    if not credentials:
+        raise ValueError("No Exness credentials found.")
+
+    path = f"/v1/server-events/accounts/{account_id}/ws/ticks"
+    headers = exness_signed_headers(
+        path,
+        method="GET",
+        body=b"",
+        idempotency_key="",
+        api_key=credentials["api_key"],
+        private_text=credentials["private_key"]
+    )
+    headers["User-Agent"] = "AI-Forex-Trader/1.0"
+
+    if host.startswith("https://"):
+        ws_host = "wss://" + host[len("https://"):]
+    elif host.startswith("http://"):
+        ws_host = "ws://" + host[len("http://"):]
+    elif host.startswith(("wss://", "ws://")):
+        ws_host = host
+    else:
+        raise ValueError("Invalid Exness access point.")
+
+    connection = None
+    try:
+        connection = websocket.create_connection(
+            ws_host.rstrip("/") + path,
+            header=[f"{key}: {value}" for key, value in headers.items()],
+            timeout=timeout,
+            subprotocols=["exness-ws-protocol"]
+        )
+        connection.send(json.dumps({
+            "id": exness_create_idempotency_key(),
+            "subscribe": {
+                "event": "ticks",
+                "instruments": [instrument],
+                "send-last-ticks-on-subscribe": True
+            }
+        }))
+
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                message = json.loads(connection.recv())
+            except websocket.WebSocketTimeoutException:
+                break
+
+            if not isinstance(message, dict):
+                continue
+            if str(message.get("instrument", "")).upper() != instrument:
+                continue
+            if message.get("bid") is None or message.get("ask") is None:
+                continue
+
+            bid = Decimal(str(message["bid"]))
+            ask = Decimal(str(message["ask"]))
+            if not bid.is_finite() or not ask.is_finite() or bid <= 0 or ask < bid:
+                raise ValueError("Exness returned an invalid market tick.")
+
+            return {
+                "instrument": instrument,
+                "bid": format(bid, "f"),
+                "ask": format(ask, "f"),
+                "timestamp": message.get("timestamp")
+            }
+
+        raise ValueError(
+            f"No current Exness price tick received for {instrument}."
+        )
+    finally:
+        if connection:
+            connection.close()
+
+
 def exness_prepare_order(
     instrument,
     side,
