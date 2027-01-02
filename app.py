@@ -2052,6 +2052,143 @@ else:
             st.subheader("🤖 AI Trading Signals")
 
             st.info("Demo analysis only — no real trades are placed.")
+
+            if st.button(
+                "Run Exness AI Dry-Run Check (No Trade)",
+                key="run_exness_ai_dry_run"
+            ):
+                st.session_state.exness_dry_run_results = []
+                try:
+                    dry_account = st.session_state.get("exness_account_data")
+                    dry_snapshot = st.session_state.get("exness_snapshot_data")
+                    dry_host = st.session_state.get("exness_access_point")
+                    dry_account_id = st.session_state.get("exness_account_id")
+                    dry_conditions = st.session_state.get(
+                        "exness_instrument_conditions", {}
+                    )
+
+                    if not all([
+                        dry_account,
+                        dry_snapshot,
+                        dry_host,
+                        dry_account_id
+                    ]):
+                        raise ValueError(
+                            "Connect your Exness demo account using "
+                            "Test Exness Read-Only Connection first."
+                        )
+
+                    if dry_account.get("is_demo") is not True:
+                        raise ValueError(
+                            "Safety stop: only a confirmed Exness demo account is allowed."
+                        )
+
+                    for dry_pair, dry_symbol in [
+                        ("EURUSD", "EUR/USD"),
+                        ("GBPUSD", "GBP/USD")
+                    ]:
+                        try:
+                            dry_prices, dry_price_error = get_historical_prices(
+                                dry_symbol
+                            )
+                            if dry_price_error or not dry_prices:
+                                raise ValueError(
+                                    dry_price_error or "Market prices unavailable."
+                                )
+
+                            dry_signal, dry_reason, dry_confidence, dry_trend = (
+                                analyse_market(dry_prices)
+                            )
+
+                            dry_score = 0
+                            if (
+                                dry_signal == "BUY"
+                                and dry_trend == "UPTREND"
+                            ) or (
+                                dry_signal == "SELL"
+                                and dry_trend == "DOWNTREND"
+                            ):
+                                dry_score += 40
+                            if dry_confidence >= 70:
+                                dry_score += 30
+                            elif dry_confidence >= 50:
+                                dry_score += 20
+                            if dry_trend in ["UPTREND", "DOWNTREND"]:
+                                dry_score += 30
+
+                            if dry_score < 80:
+                                st.session_state.exness_dry_run_results.append({
+                                    "instrument": dry_pair,
+                                    "status": "BLOCKED",
+                                    "reason": (
+                                        f"AI score {dry_score}/100 is below 80."
+                                    )
+                                })
+                                continue
+
+                            dry_pair_conditions = dry_conditions.get(dry_pair)
+                            if not dry_pair_conditions:
+                                raise ValueError(
+                                    "Exness instrument conditions are unavailable."
+                                )
+
+                            dry_tick = exness_get_latest_tick(
+                                dry_host,
+                                dry_account_id,
+                                dry_pair
+                            )
+                            dry_atr, dry_atr_error = get_historical_atr(
+                                dry_symbol
+                            )
+                            if dry_atr_error or dry_atr is None:
+                                raise ValueError(
+                                    dry_atr_error or "ATR data unavailable."
+                                )
+
+                            dry_plan = exness_build_dry_run_execution_plan(
+                                instrument=dry_pair,
+                                signal=dry_signal,
+                                trend=dry_trend,
+                                confidence=dry_confidence,
+                                tick=dry_tick,
+                                atr=dry_atr,
+                                account_data=dry_account,
+                                snapshot_data=dry_snapshot,
+                                instrument_conditions=dry_pair_conditions
+                            )
+                            st.session_state.exness_dry_run_results.append({
+                                "instrument": dry_pair,
+                                "status": "READY FOR REVIEW",
+                                "plan": dry_plan
+                            })
+
+                        except Exception as pair_error:
+                            st.session_state.exness_dry_run_results.append({
+                                "instrument": dry_pair,
+                                "status": "BLOCKED",
+                                "reason": str(pair_error)
+                            })
+
+                except Exception as dry_error:
+                    st.error(f"Exness dry-run could not start: {dry_error}")
+
+            for dry_result in st.session_state.get(
+                "exness_dry_run_results", []
+            ):
+                st.write(f"**{dry_result['instrument']} — {dry_result['status']}**")
+                if dry_result["status"] == "READY FOR REVIEW":
+                    st.json(dry_result["plan"])
+                    st.success(
+                        "Safety checks passed. This is a preview only; "
+                        "no Exness order was submitted."
+                    )
+                else:
+                    st.warning(dry_result.get("reason", "Trade blocked."))
+
+            st.caption(
+                "This check only analyses and prepares a proposed order. "
+                "It never submits an order."
+            )
         
        
             st.subheader("Risk Management Calculator")
