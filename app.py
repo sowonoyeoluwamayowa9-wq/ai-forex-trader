@@ -197,15 +197,25 @@ def exness_get_latest_tick(host, account_id, instrument, timeout=20):
                 continue
 
             # Exness sends structured error messages on the WebSocket stream.
-            if message.get("code") is not None or message.get("error"):
-                error_name = message.get("name") or message.get("error") or "API error"
-                error_detail = message.get("message") or message.get("description") or ""
-                last_server_error = (
-                    f"Exness tick stream error ({error_name}, "
-                    f"code {message.get('code', 'unknown')}): {error_detail}"
-                ).strip()
-                raise ValueError(last_server_error)
+            # Code 200 is Exness' successful subscription acknowledgement.
+            # Only structured error fields indicate a failed subscription.
+            if message.get("error_message") or message.get("error"):
+                error_name = (
+                    message.get("error_message")
+                    or message.get("error")
+                    or "API error"
+                )
+                error_detail = message.get("description") or message.get("message") or ""
+                raise ValueError(
+                    f"Exness tick stream error (code {message.get('code', 'unknown')}): "
+                    f"{error_name}. {error_detail}"
+                )
 
+            if message.get("code") == 200:
+                # Subscription acknowledgement only; continue waiting for a price tick.
+                continue
+
+            # Ignore non-tick control messages; validate only actual tick payloads.
             if str(message.get("instrument", "")).upper() != instrument:
                 continue
             if message.get("bid") is None or message.get("ask") is None:
