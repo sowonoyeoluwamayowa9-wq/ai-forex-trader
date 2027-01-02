@@ -2049,7 +2049,225 @@ else:
                 "Order submission is not connected yet. "
                 "These details are for preparation only."
             )
-            st.subheader("🤖 AI Trading Signals")
+            def exness_signed_headers(
+    path,
+    method="GET",
+    body=b"",
+    idempotency_key="",
+    api_key=None,
+    private_text=None
+):
+    if not api_key or not private_text:
+        raise ValueError("User Exness credentials are required.")
+
+    private_text = private_text.strip()
+
+    raw_key = bytes.fromhex(private_text)
+
+    if len(raw_key) != 64:
+        raise ValueError("Invalid Exness private key length.")
+
+    signing_key = Ed25519PrivateKey.from_private_bytes(
+        raw_key[:32]
+    )
+
+    timestamp = int(time.time() * 1000)
+
+    if isinstance(body, str):
+        body = body.encode("utf-8")
+
+    body_hash = base64.urlsafe_b64encode(
+        hashlib.sha256(body).digest()
+    ).decode().rstrip("=")
+
+    payload = json.dumps({
+        "api_key": api_key,
+        "idempotency_key": idempotency_key,
+        "timestamp": timestamp,
+        "sign_version": 1,
+        "method": method.upper(),
+        "path": path,
+        "body_hash": body_hash
+    }, separators=(",", ":")).encode("utf-8")
+
+    return {
+        "EXN-API-KEY": api_key,
+        "EXN-IDEMPOTENCY-KEY": idempotency_key,
+        "EXN-TIMESTAMP": str(timestamp),
+        "EXN-SIGN-VERSION": "1",
+        "EXN-DATA": base64.urlsafe_b64encode(
+            payload
+        ).decode().rstrip("="),
+        "EXN-SIGN": base64.urlsafe_b64encode(
+            signing_key.sign(payload)
+        ).decode().rstrip("=")
+    }
+
+
+def exness_get_request(host, path, account_id):
+    credentials = get_exness_credentials(account_id)
+
+    if not credentials:
+        raise ValueError("No Exness credentials found for this account.")
+
+    headers = exness_signed_headers(
+        path,
+        method="GET",
+        body=b"",
+        idempotency_key="",
+        api_key=credentials["api_key"],
+        private_text=credentials["private_key"]
+    )
+
+    headers["Accept"] = "application/json"
+    headers["User-Agent"] = "AI-Forex-Trader/1.0"
+
+    response = requests.get(
+        host + path,
+        headers=headers,
+        timeout=15,
+        allow_redirects=False
+    )
+
+    if response.status_code != 200:
+        raise ValueError(
+            f"Exness returned HTTP {response.status_code}: {response.text}"
+        )
+
+    return response.json()
+    
+def exness_get_operation_status(host, account_id, operation_id):
+    account_id = str(account_id).strip().lstrip("#")
+    operation_id = str(operation_id).strip()
+
+    if not account_id.isdigit():
+        raise ValueError("Invalid Exness account ID.")
+
+    if not operation_id.isdigit():
+        raise ValueError("Invalid Exness operation ID.")
+
+    if len(operation_id) > 20:
+        raise ValueError("Exness operation ID is too long.")
+
+    path = (
+        f"/v1/trading/accounts/{account_id}"
+        f"/operations/{operation_id}"
+    )
+
+    return exness_get_request(
+        host,
+        path,
+        account_id
+    )
+
+
+def exness_get_latest_tick(host, account_id, instrument, timeout=15):
+    """Read one fresh bid/ask tick from Exness without placing a trade."""
+    account_id = str(account_id).strip().lstrip("#")
+    instrument = str(instrument).upper().strip()
+
+    if not account_id.isdigit():
+        raise ValueError("Invalid Exness account ID.")
+    if not re.fullmatch(r"[A-Z0-9._-]{1,11}", instrument):
+        raise ValueError("Invalid Exness instrument.")
+
+    credentials = get_exness_credentials(account_id)
+    if not credentials:
+        raise ValueError("No Exness credentials found.")
+
+    path = f"/v1/server-events/accounts/{account_id}/ws/ticks"
+    headers = exness_signed_headers(
+        path,
+        method="GET",
+        body=b"",
+        idempotency_key="",
+        api_key=credentials["api_key"],
+        private_text=credentials["private_key"]
+    )
+    headers["User-Agent"] = "AI-Forex-Trader/1.0"
+
+    if host.startswith("https://"):
+        ws_host = "wss://" + host[len("https://"):]
+    elif host.startswith("http://"):
+        ws_host = "ws://" + host[len("http://"):]
+    elif host.startswith(("wss://", "ws://")):
+        ws_host = host
+    else:
+        raise ValueError("Invalid Exness access point.")
+
+    connection = None
+    try:
+        connection = websocket.create_connection(
+            ws_host.rstrip("/") + path,
+            header=[f"{key}: {value}" for key, value in headers.items()],
+            timeout=timeout,
+            subprotocols=["exness-ws-protocol"]
+        )
+        connection.send(json.dumps({
+            "id": exness_create_idempotency_key(),
+            "subscribe": {
+                "event": "ticks",
+                "instruments": [instrument],
+                "send-last-ticks-on-subscribe": True
+            }
+        }))
+
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                connection.settimeout(
+                    min(2, max(0.2, deadline - time.monotonic()))
+                )
+                message = json.loads(connection.recv())
+            except websocket.WebSocketTimeoutException:
+                continue
+
+            if not isinstance(message, dict):
+                continue
+            if str(message.get("instrument", "")).upper() != instrument:
+                continue
+            if message.get("bid") is None or message.get("ask") is None:
+                continue
+
+            tick_timestamp = message.get("timestamp")
+            if not isinstance(tick_timestamp, str) or not tick_timestamp.strip():
+                continue
+            try:
+                parsed_tick_time = datetime.fromisoformat(
+                    tick_timestamp.strip().replace("Z", "+00:00")
+                )
+                if parsed_tick_time.tzinfo is None:
+                    continue
+                tick_age = (
+                    datetime.now(timezone.utc)
+                    - parsed_tick_time.astimezone(timezone.utc)
+                ).total_seconds()
+            except (TypeError, ValueError):
+                continue
+            if tick_age < -5 or tick_age > 15:
+                continue
+
+            bid = Decimal(str(message["bid"]))
+            ask = Decimal(str(message["ask"]))
+            if not bid.is_finite() or not ask.is_finite() or bid <= 0 or ask < bid:
+                raise ValueError("Exness returned an invalid market tick.")
+
+            return {
+                "instrument": instrument,
+                "bid": format(bid, "f"),
+                "ask": format(ask, "f"),
+                "timestamp": tick_timestamp
+            }
+
+        raise ValueError(
+            f"No current Exness price tick received for {instrument}."
+        )
+    finally:
+        if connection:
+            connection.close()
+
+
+st.subheader("🤖 AI Trading Signals")
 
             st.info("Demo analysis only — no real trades are placed.")
 
@@ -3132,224 +3350,6 @@ import time
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-
-
-def exness_signed_headers(
-    path,
-    method="GET",
-    body=b"",
-    idempotency_key="",
-    api_key=None,
-    private_text=None
-):
-    if not api_key or not private_text:
-        raise ValueError("User Exness credentials are required.")
-
-    private_text = private_text.strip()
-
-    raw_key = bytes.fromhex(private_text)
-
-    if len(raw_key) != 64:
-        raise ValueError("Invalid Exness private key length.")
-
-    signing_key = Ed25519PrivateKey.from_private_bytes(
-        raw_key[:32]
-    )
-
-    timestamp = int(time.time() * 1000)
-
-    if isinstance(body, str):
-        body = body.encode("utf-8")
-
-    body_hash = base64.urlsafe_b64encode(
-        hashlib.sha256(body).digest()
-    ).decode().rstrip("=")
-
-    payload = json.dumps({
-        "api_key": api_key,
-        "idempotency_key": idempotency_key,
-        "timestamp": timestamp,
-        "sign_version": 1,
-        "method": method.upper(),
-        "path": path,
-        "body_hash": body_hash
-    }, separators=(",", ":")).encode("utf-8")
-
-    return {
-        "EXN-API-KEY": api_key,
-        "EXN-IDEMPOTENCY-KEY": idempotency_key,
-        "EXN-TIMESTAMP": str(timestamp),
-        "EXN-SIGN-VERSION": "1",
-        "EXN-DATA": base64.urlsafe_b64encode(
-            payload
-        ).decode().rstrip("="),
-        "EXN-SIGN": base64.urlsafe_b64encode(
-            signing_key.sign(payload)
-        ).decode().rstrip("=")
-    }
-
-
-def exness_get_request(host, path, account_id):
-    credentials = get_exness_credentials(account_id)
-
-    if not credentials:
-        raise ValueError("No Exness credentials found for this account.")
-
-    headers = exness_signed_headers(
-        path,
-        method="GET",
-        body=b"",
-        idempotency_key="",
-        api_key=credentials["api_key"],
-        private_text=credentials["private_key"]
-    )
-
-    headers["Accept"] = "application/json"
-    headers["User-Agent"] = "AI-Forex-Trader/1.0"
-
-    response = requests.get(
-        host + path,
-        headers=headers,
-        timeout=15,
-        allow_redirects=False
-    )
-
-    if response.status_code != 200:
-        raise ValueError(
-            f"Exness returned HTTP {response.status_code}: {response.text}"
-        )
-
-    return response.json()
-    
-def exness_get_operation_status(host, account_id, operation_id):
-    account_id = str(account_id).strip().lstrip("#")
-    operation_id = str(operation_id).strip()
-
-    if not account_id.isdigit():
-        raise ValueError("Invalid Exness account ID.")
-
-    if not operation_id.isdigit():
-        raise ValueError("Invalid Exness operation ID.")
-
-    if len(operation_id) > 20:
-        raise ValueError("Exness operation ID is too long.")
-
-    path = (
-        f"/v1/trading/accounts/{account_id}"
-        f"/operations/{operation_id}"
-    )
-
-    return exness_get_request(
-        host,
-        path,
-        account_id
-    )
-
-
-def exness_get_latest_tick(host, account_id, instrument, timeout=15):
-    """Read one fresh bid/ask tick from Exness without placing a trade."""
-    account_id = str(account_id).strip().lstrip("#")
-    instrument = str(instrument).upper().strip()
-
-    if not account_id.isdigit():
-        raise ValueError("Invalid Exness account ID.")
-    if not re.fullmatch(r"[A-Z0-9._-]{1,11}", instrument):
-        raise ValueError("Invalid Exness instrument.")
-
-    credentials = get_exness_credentials(account_id)
-    if not credentials:
-        raise ValueError("No Exness credentials found.")
-
-    path = f"/v1/server-events/accounts/{account_id}/ws/ticks"
-    headers = exness_signed_headers(
-        path,
-        method="GET",
-        body=b"",
-        idempotency_key="",
-        api_key=credentials["api_key"],
-        private_text=credentials["private_key"]
-    )
-    headers["User-Agent"] = "AI-Forex-Trader/1.0"
-
-    if host.startswith("https://"):
-        ws_host = "wss://" + host[len("https://"):]
-    elif host.startswith("http://"):
-        ws_host = "ws://" + host[len("http://"):]
-    elif host.startswith(("wss://", "ws://")):
-        ws_host = host
-    else:
-        raise ValueError("Invalid Exness access point.")
-
-    connection = None
-    try:
-        connection = websocket.create_connection(
-            ws_host.rstrip("/") + path,
-            header=[f"{key}: {value}" for key, value in headers.items()],
-            timeout=timeout,
-            subprotocols=["exness-ws-protocol"]
-        )
-        connection.send(json.dumps({
-            "id": exness_create_idempotency_key(),
-            "subscribe": {
-                "event": "ticks",
-                "instruments": [instrument],
-                "send-last-ticks-on-subscribe": True
-            }
-        }))
-
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            try:
-                connection.settimeout(
-                    min(2, max(0.2, deadline - time.monotonic()))
-                )
-                message = json.loads(connection.recv())
-            except websocket.WebSocketTimeoutException:
-                continue
-
-            if not isinstance(message, dict):
-                continue
-            if str(message.get("instrument", "")).upper() != instrument:
-                continue
-            if message.get("bid") is None or message.get("ask") is None:
-                continue
-
-            tick_timestamp = message.get("timestamp")
-            if not isinstance(tick_timestamp, str) or not tick_timestamp.strip():
-                continue
-            try:
-                parsed_tick_time = datetime.fromisoformat(
-                    tick_timestamp.strip().replace("Z", "+00:00")
-                )
-                if parsed_tick_time.tzinfo is None:
-                    continue
-                tick_age = (
-                    datetime.now(timezone.utc)
-                    - parsed_tick_time.astimezone(timezone.utc)
-                ).total_seconds()
-            except (TypeError, ValueError):
-                continue
-            if tick_age < -5 or tick_age > 15:
-                continue
-
-            bid = Decimal(str(message["bid"]))
-            ask = Decimal(str(message["ask"]))
-            if not bid.is_finite() or not ask.is_finite() or bid <= 0 or ask < bid:
-                raise ValueError("Exness returned an invalid market tick.")
-
-            return {
-                "instrument": instrument,
-                "bid": format(bid, "f"),
-                "ask": format(ask, "f"),
-                "timestamp": tick_timestamp
-            }
-
-        raise ValueError(
-            f"No current Exness price tick received for {instrument}."
-        )
-    finally:
-        if connection:
-            connection.close()
 
 
 
