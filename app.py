@@ -3163,15 +3163,36 @@ def exness_get_latest_tick(host, account_id, instrument, timeout=15):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             try:
+                connection.settimeout(
+                    min(2, max(0.2, deadline - time.monotonic()))
+                )
                 message = json.loads(connection.recv())
             except websocket.WebSocketTimeoutException:
-                break
+                continue
 
             if not isinstance(message, dict):
                 continue
             if str(message.get("instrument", "")).upper() != instrument:
                 continue
             if message.get("bid") is None or message.get("ask") is None:
+                continue
+
+            tick_timestamp = message.get("timestamp")
+            if not isinstance(tick_timestamp, str) or not tick_timestamp.strip():
+                continue
+            try:
+                parsed_tick_time = datetime.fromisoformat(
+                    tick_timestamp.strip().replace("Z", "+00:00")
+                )
+                if parsed_tick_time.tzinfo is None:
+                    continue
+                tick_age = (
+                    datetime.now(timezone.utc)
+                    - parsed_tick_time.astimezone(timezone.utc)
+                ).total_seconds()
+            except (TypeError, ValueError):
+                continue
+            if tick_age < -5 or tick_age > 15:
                 continue
 
             bid = Decimal(str(message["bid"]))
@@ -3183,7 +3204,7 @@ def exness_get_latest_tick(host, account_id, instrument, timeout=15):
                 "instrument": instrument,
                 "bid": format(bid, "f"),
                 "ask": format(ask, "f"),
-                "timestamp": message.get("timestamp")
+                "timestamp": tick_timestamp
             }
 
         raise ValueError(
@@ -3515,7 +3536,8 @@ def exness_check_order_safety(
     stop_loss_price,
     entry_price,
     side,
-    safety_test_mode=False
+    safety_test_mode=False,
+    instrument=None
 ):
     # Demo account only
     if account_data.get("is_demo") is not True:
@@ -3643,6 +3665,18 @@ def exness_check_order_safety(
 
     if len(positions) >= 3:
         raise ValueError("Maximum 3 open positions reached.")
+
+    requested_instrument = str(instrument or "").upper().strip()
+    if not requested_instrument:
+        raise ValueError("Cannot verify requested instrument for duplicate-position check.")
+    for position in positions:
+        if not isinstance(position, dict):
+            raise ValueError("Cannot verify an existing open position.")
+        open_instrument = str(position.get("instrument", "")).upper().strip()
+        if open_instrument == requested_instrument:
+            raise ValueError(
+                f"Trade blocked: An open {requested_instrument} position already exists."
+            )
     # Verify equity and daily loss
     account_state = snapshot.get("account_state", {})
     current_equity = Decimal(str(account_state.get("equity", 0)))
@@ -3981,7 +4015,8 @@ if st.session_state.user is not None and st.button("Test Exness Read-Only Connec
                     "1.09000",
                     "1.10000",
                     "buy",
-                    safety_test_mode=True
+                    safety_test_mode=True,
+                    instrument="GBPUSD"
                 )
 
                 st.success(
