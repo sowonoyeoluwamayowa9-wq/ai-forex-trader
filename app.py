@@ -3537,7 +3537,27 @@ def exness_open_transaction_stream(host, account_id, timeout=15):
                 "Timed out waiting for Exness trading-state snapshot."
             )
 
-        return connection, acknowledgement, snapshot
+        # Exness sends the actual trading state inside the event payload.
+        snapshot_payload = snapshot.get("payload")
+        if not isinstance(snapshot_payload, dict):
+            raise ValueError(
+                "Exness trading-state snapshot has no valid payload."
+            )
+        if not isinstance(snapshot_payload.get("positions"), list):
+            raise ValueError(
+                "Exness snapshot payload does not contain a positions list."
+            )
+        if not isinstance(snapshot_payload.get("account_state"), dict):
+            raise ValueError(
+                "Exness snapshot payload does not contain account state."
+            )
+
+        # Normalize to the shape expected by the existing safety checks.
+        normalized_snapshot = {
+            "event_type": snapshot.get("event_type"),
+            "snapshot": snapshot_payload
+        }
+        return connection, acknowledgement, normalized_snapshot
 
     except Exception:
         if connection:
